@@ -172,6 +172,6 @@ Fragments are blocks of video and audio appended to MP4 files in such a way they
 
 A fragment consist of a `moof` (Movie Fragment Box) followed by any number of `mdat` and `free` boxes.
 
-The above tables (`stco` and cia.) are not very useful for fragmented MP4.
+The above tables (`stco`, `stsc` and the like) are not very useful for fragmented MP4.
 
 *TODO* continue here.
