@@ -76,7 +76,7 @@ Pseudocode is provided to explain the syntax of each box: `if` conditionals bloc
 Top level boxes
 ---------------
 
-###ftyp
+### ftyp
 
 `ftyp` (File Type Box) serves as a file type declaration. Its mere presence indicates this is a ISO BMFF or QuickTime file. Its first specific field, `major_brand` is a 4 byte string that defines the specific container format, for instance:
 
