@@ -54,6 +54,8 @@ As a consequence of this trajectory and a desire of separation of concerns, ther
 
 A few MPEG standards are freely available here: http://standards.iso.org/ittf/PubliclyAvailableStandards/index.html The rest are sold by ISO in an individual basis.
 
+[Wikipedia has a very nice table with all the MPEG-4 standards.](https://en.wikipedia.org/wiki/MPEG-4#MPEG-4_Parts)
+
 Non fragmented vs fragmented vs segmented MP4
 ---------------------------------------------
 
