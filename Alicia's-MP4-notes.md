@@ -56,6 +56,72 @@ A few MPEG standards are freely available here: http://standards.iso.org/ittf/Pu
 
 [Wikipedia has a very nice table with all the MPEG-4 standards.](https://en.wikipedia.org/wiki/MPEG-4#MPEG-4_Parts)
 
+Basics of the MP4 file format
+-----------------------------
+
+MP4 files use a straighforward hierarchical structure called *Box* (formelly called *atom*) to describe all kind of metadata.
+
+Every box starts with a 32-bit big endian integer field specifying its size, including the very same size field and any children or field of the box. Following the size, there is the box type, a 4-byte letter code (e.g. `ftyp`, `moov`, `free`, `mdat`...).
+
+As a guideline, boxes either have data fields or they contain children boxes. This is desirable so that parsers can get the outline an MP4 file even if they don't understand all their boxes. Unfortunately, there are a few exceptions: boxes that contain both data fields and children boxes. For instance -- although it's a rather obscure example, the `trep` box (Track Extension Properties) is a container yet it has an additional `track_id` field to specify what track its children modify.
+
+A MP4 file is nothing more than an ordered sequence of contiguous boxes. The boundary of an MP4 file is the end of file.
+
+Unlike other hierarchical formats like Matroska or XML, MP4 does not have a single root element. Actually, every useful MP4 file will have several top-level boxes.
+
+The ISO BMFF specification defines boxes in an object oriented way, using class inheritance. The `size` and `type` fields mention above are defined in the class `Box`. Many boxes inherit from a child class named `FullBox` that adds the fields `version` and `flags`. The version field allows spec authors to modify the syntax of a box in non backwards-incompatible ways without changing the box type. The interpretation of flags is box-specific.
+
+Pseudocode is provided to explain the syntax of each box: `if` conditionals blocks may appear around optional fields; `for` loops are used to explain how tables with multiple entries are coded inside the box.
+
+Top level boxes
+---------------
+
+###ftyp
+
+`ftyp` (File Type Box) serves as a file type declaration. Its mere presence indicates this is a ISO BMFF or QuickTime file. Its first specific field, `major_brand` is a 4 byte string that defines the specific container format, for instance:
+
+* `qt  `: Quick Time container format.
+* `3gp4`: 3GPP container format (there are also more versions)
+* `3g2a`: 3GPP2 container format (there are also more versions)
+* `isom`: First version of ISO BMFF.
+* `iso2`: Second version of ISO BMFF (and so on with the next)
+* `iso3`
+* `iso4`
+* `iso5`
+* `iso6`
+
+Every new `iso` brand requires support for new boxes. The required boxes for each major brand is specified in the annex E of the ISO BMFF spec.
+
+In addition to the major brand, any number of additional brands can be added. These are referred to as *compatible brands*. These represent features that a player needs in order to play the file. For instance, the `avc1` brand specifies this file has AVC video.
+
+MP4 files, unlike QuickTime, 3GPP and 3GPP2 files, are identified most often by a compatible brand than a major brand. The reverse can occur though, so it's often safer for readers to not make any distinction between the major brand and compatible brands.
+
+* `mp41`: MP4 version 1 defined in ISO/IEC 14496-1:2001, rare.
+* `mp42`: MP4 version 2, much more common.
+
+### moov
+
+`moov` (Movie Box) is a container box. Its children all the metadata of a movie, e.g. how many tracks it has, where the frames are stored... Generally a player needs to read this box in its entirety before it can play anything.
+
+### moof
+
+`moof` (Movie Fragment Box) denotes the start of an MP4 fragment and serves as a container of all the metadata of the fragment. Fragments are an optional feature of MP4, explained later.
+
+### mdat
+
+`mdat` (Media Data Box) is an opaque box where video and/or audio can be stored. It has no fields nor child boxes. It's never read by the demuxer directly. Instead, meta data boxes specify file offsets that must point somewhere inside boxes of this type.
+
+Not all the contents of `mdat` boxes need to be used. Post-processing applications can read the offsets and sizes specified in the metadata to reorganize `mdat` contents in optimized ways (e.g. no wasted space, reorder frames, etc.)
+
+### free
+
+`free` or `skip` (Free Space Box) is very similar to `mdat`, but its contents must not be used anywhere in the file. Post-processing applications can delete all `free` boxes without affecting the presentation, as long as they take care to update the offsets in the meta data.
+
+`free` boxes serve two purposes:
+
+* As comments from authoring or post-processing applications, e.g. `Produced with GPAC 0.7.1-revrelease`.
+* As buffers for editor applications so that the `moov` box can grow a generous size without having to move the `mdat` box following. This is necessary because, as you may remember, all boxes in ISO BMFF are tightly packed: finding an empty area between boxes is an error.
+
 Non fragmented vs fragmented vs segmented MP4
 ---------------------------------------------
 
@@ -96,3 +162,16 @@ Finally, these are the mappings defined by each of the boxes. Note that you stil
 | `stsz` or `stz2` | Sample Size Box                | number of frame ➝ size of the frame in bytes                                                                            |
 
 These boxes allow applications to find frames and perform efficient skipping without needing to know anything about the contained video format.
+
+Fragmented MP4
+--------------
+
+> MP4 fragments were introduced so that video camera devices could record and play very long sequences without worrying about the `moov` box growing so much it collided with the `mdat` box and ensuring that if the power is lost, the video could still be played until the current fragment.
+
+Fragments are blocks of video and audio appended to MP4 files in such a way they extend previous fragments and the original movie. Appending a fragment to a MP4 file does not require modifying previous structures within the file. A video where the last fragment has been lost can be played to that point without issues.
+
+A fragment consist of a `moof` (Movie Fragment Box) followed by any number of `mdat` and `free` boxes.
+
+The above tables (`stco` and cia.) are not very useful for fragmented MP4.
+
+*TODO* continue here.
