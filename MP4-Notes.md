@@ -63,6 +63,8 @@ MP4 files use a straighforward hierarchical structure called *Box* (formelly cal
 
 Every box starts with a 32-bit big endian integer field specifying its size, including the very same size field and any children or field of the box. Following the size, there is the box type, a 4-byte letter code (e.g. `ftyp`, `moov`, `free`, `mdat`...).
 
+Most, but not all boxes are defined in the ISO BMFF spec. An extensive list of boxes including extensions and their related specifications can be found here: http://mp4ra.org/atoms.html
+
 As a guideline, boxes either have data fields or they contain children boxes. This is desirable so that parsers can get the outline an MP4 file even if they don't understand all their boxes. Unfortunately, there are a few exceptions: boxes that contain both data fields and children boxes. For instance -- although it's a rather obscure example, the `trep` box (Track Extension Properties) is a container yet it has an additional `track_id` field to specify what track its children modify.
 
 A MP4 file is nothing more than an ordered sequence of contiguous boxes. The boundary of an MP4 file is the end of file.
@@ -91,6 +93,8 @@ Top level boxes
 * `iso6`
 
 Every new `iso` brand requires support for new boxes. The required boxes for each major brand is specified in the annex E of the ISO BMFF spec.
+
+An extensive yet old list of major brands can be found here: http://www.ftyps.com/ 
 
 In addition to the major brand, any number of additional brands can be added. These are referred to as *compatible brands*. These represent features that a player needs in order to play the file. For instance, the `avc1` brand specifies this file has AVC video.
 
