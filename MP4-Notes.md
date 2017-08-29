@@ -234,6 +234,13 @@ For some reason, frame index tables in fragments have a completely different for
 
 Frames of the same track within a fragment are grouped contiguously in *runs* (note in non-fragmented these were called *chunks*, but they are essentially the same thing).
 
-Each run is encoded in a separate `trun` (Track Fragment Run Box). `trun` boxes are read in order.
+Each run is encoded in a separate `trun` (Track Fragment Run Box). `trun` boxes specify an offset that is summed to the base offset defined or computed in `tfhd` and defines where the run starts in the file. By decoding `trun` boxes the demuxer obtains a table with the following columns:
 
-TODO continue...
+* Number of frame
+* Size of the frame in bytes
+* Duration of the frame
+* Composition time offset (CTS - DTS)
+
+As a way of compression, neither frame numbers nor DTS are directly encoded, but sequential `trun` boxes describe sequential sets of sequential frames. DTSs are computed by adding duration to the DTS of the previous frame (initially the last DTS defined in the non-fragmented movie, or more usually, zero).
+
+Also, defaults can be used for all the table columns.
