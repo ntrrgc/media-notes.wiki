@@ -277,6 +277,6 @@ b) If performing random access with a `tfra` table, this could also be calculate
 
 c) If the fragment contains it, read the `tfdt` box (Track Fragment Decoding Time), which is inside `moof/traf`. This box specifies the exact decoding time of the first sample of the fragment. Although the simple way, this box is not guaranteed to exist or be respected by players.
 
-`tfdt` acquires a new purpose in MSE and MPEG-DASH: Having a box that specifies the starting time of a fragment allows them to be played independently, without needing to provide that time bit out of band. `tfdt` boxes are required by MSE ISO BMFF Bytestream spec. Per spec, browser must run the *append error algorithm* if a `traf` does not contain a `tfdt` box.
+`tfdt` was actually added in the ISO/IEC 14996-12:2012 coinciding with the standarization of MPEG-DASH, which requires it: Having a box that specifies the starting time of a fragment allows them to be played independently, without needing to provide that time bit out of band. `tfdt` boxes are required by MSE ISO BMFF Bytestream spec. Per spec, browser must run the *append error algorithm* if a `traf` does not contain a `tfdt` box.
 
 
