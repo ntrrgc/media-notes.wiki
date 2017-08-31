@@ -143,7 +143,7 @@ Note: In an otherwise helpful [MP4Box blog post](https://gpac.wp.imt.fr/2011/02/
 Frame index in fragmented MP4
 -----------------------------
 
-When a film is not fragmented, a per-track index of all audio and video frames is stored in `moov/trak/mdia/minf/stbl/{stts,ctts,stss,stsc,stsz,stco}`. Every track has a single one of these boxes. It's a bit confusing because every one of these boxes encodes different but related pieces of data and all of them compress tables with RLE, which makes the spec harder to understand; but the basic idea is that the player reads them when it opens the file and this way it can know for each frame its DTS, CTS, whether it is a sync frame, its size in bytes and its offset within the file (!).
+When a film is not fragmented, a per-track index of all audio and video frames is stored in `moov/trak/mdia/minf/stbl/{stts,ctts,stss,stsc,stsz,stco}`. Every track has a single one of these boxes. It's a bit confusing because every one of these boxes encodes different but related pieces of data and all of them compress tables with RLE, which makes the spec harder to understand; but the basic idea is that the player reads them when it opens the file and this way it can know for each frame its DTS, CTS, whether it is a sync frame, its size in bytes and its offset within the file.
 
 *Note about RLE (1):* RLE (Run-length encoding) is a simple compression method that works like this: Suppose you have a large array of values (these values may be bytes, 32-bit integer or whatever you want) but many values stored contiguously are equal. With RLE, instead of repeating the same values all over the array, you store an array of compressed entries instead, each consisting of a single value and a header saying how many items share the same value. The ISO BMFF spec uses this technique very extensively when encoding tables, so watch for it.
 
@@ -155,16 +155,73 @@ Making the tables more compressed at the expense of making the index more confus
 
 Finally, these are the mappings defined by each of the boxes. Note that you still need to read the spec if you want to make sense of the fields within these boxes, but having this list handy will serve as a hint of where and what you should be looking for.
 
-| Box type         | Section in spec                | Mapping                                                                                                                 |
-|------------------|--------------------------------|-------------------------------------------------------------------------------------------------------------------------|
-| `stco` or `co64` | Chunk Offset Box               | number of chunk ➝ absolute position of the chunk within the file                                                        |
-| `stts`           | Decoding Time to Sample Box    | number of frame ➝ delta DTS                                                                                             |
-| `ctts`           | Composition Time to Sample Box | number of frame ➝ (CTS − DTS)                                                                                           |
-| `stss`           | Sync Sample Box                | number of frame ➝ whether it is a sync frame                                                                            |
-| `stsc`           | Sample To Chunk Box            | number of frame ➝ number of chunk, index inside the chunk (e.g if it's the first, second, etc. frame within that chunk) |
-| `stsz` or `stz2` | Sample Size Box                | number of frame ➝ size of the frame in bytes                                                                            |
+<table>
+<tr>
+</tr><tr>
+</tr><tr>
+</table>
+<table>
+<thead>
+<tr>
+<th>Box type</th><th>Section in spec</th><th>Mapping</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>stco</code> or <code>co64</code></td>
+<td>Chunk Offset Box</td>
+<td>number of chunk ➝ absolute position of the chunk within the file</td>
+</tr>
+<tr>
+<td><code>stts</code></td>
+<td>Decoding Time to Sample Box</td>
+<td>number of frame ➝ delta DTS</td>
+</tr>
+<tr>
+<td><code>ctts</code></td>
+<td>Composition Time to Sample Box</td>
+<td>number of frame ➝ (CTS − DTS)</td>
+</tr>
+<tr>
+<td><code>stsc</code></td>
+<td>Sample To Chunk Box</td>
+<td>number of frame ➝ number of chunk, index inside the chunk (e.g if it's the first, second, etc. frame within that chunk)</td>
+</tr>
+<tr>
+<td><code>stsz</code> or <code>stz2</code></td>
+<td>Sample Size Box</td>
+<td>number of frame ➝ size of the frame in bytes</td>
+</tr>
+<tr>
+<td><code>stss</code></td>
+<td>Sync Sample Box</td>
+<td>number of frame ➝ whether it is a sync frame</td>
+</tr>
+<tr><th colspan="3">Much less common boxes</td><tr>
+<tr>
+<td><code>padb</code></td>
+<td>Padding Bits Box</td>
+<td>number of frame ➝ number of padding bits in the last byte of the frame (needed when a format is not byte-oriented)     </td>
+</tr>
+<tr>
+<td><code>sdtp</code></td>
+<td>Independent and Disposable Samples Box</td>
+<td>number of frame ➝ <ul> <li>Whether the frame is known to have dependencies on other frames</li> <li>Whether the frame is known to be a dependency of other frames</li> <li>Whether it is a leading frame&#42;</li> <li>Whether it has redundant coding (i.e. it can be decoded with different sets of dependencies)</li> </ul></td>
+</tr>
+<tr>
+<td><code>stdp</code></td>
+<td>Degradation Priority Box</td>
+<td>number of frame degradation priority (not currently used by neither gstreamer nor ffmpeg, but it would hint which frames are the least harmful to drop)
+<br><small>...or so I think, according to the ISO BMFF spec «specifications derived from this define the exact meaning» but I've not read any of them so far</small></td>
+</tr>
+</tbody>
+</table>
 
 These boxes allow applications to find frames and perform efficient skipping without needing to know anything about the contained video format.
+
+\* Leading frames are frames that, in decoding order arrive after an I-frame, but are presented before it and have no dependencies on it (though it may have dependencies to previous frames). When the playback starts at the presentation timestamp of the I-frame, any leading frames can be skipped and in any case they must not be shown.
+
+![Leading frame graphical explanation](http://imgur.com/fMhmSgp)
 
 Fragmented MP4
 --------------
@@ -238,23 +295,31 @@ Each run is encoded in a separate `trun` (Track Fragment Run Box). `trun` boxes 
 * Number of frame
 * Size of the frame in bytes
 * Duration of the frame
-* Composition time offset (CTS - DTS)
+* Composition time offset (CTS − DTS)
+* *Sample (frame) flags*: An innocent-looking 32 bit field coding all of these. The layout of this field is explained in the definition of `trex` (not `trun`!) within the ISO BMFF spec.
+    * Whether this is a sync frame
+    * Whether the frame is known to have dependencies on other frames
+    * Whether the frame is known to be a dependency of other frames
+    * Whether this is a leading frame
+    * Whether it has redundant coding
+    * Its degradation priority
+    * The number of padding bits
 
 As a way of compression, neither frame numbers nor DTS are directly encoded, but sequential `trun` boxes describe sequential sets of sequential frames. DTSs are computed by adding duration to the DTS of the previous frame (initially the last DTS defined in the non-fragmented movie, or more usually, zero).
 
 Also, defaults can be used for all the table columns.
 
+For the *Sample flags* field there is also an optional `first_sample_flags` field that allows to override the default only for the first frame, as it's often the case that a run consists of a sync frame followed by many non-sync frames.
+
 ### Seeking in fragmented MP4 files
 
-Fragmented files as defined so far have several problems that come to light when anything more than the bare playing basics is needed, like seeking to random positions.
+Seeking in files with lots of fragments is problematic, as normally you would need to scan the entire file in order to read each of the frame indices in the `moof` boxes until that point. To make seeking in long fragmented movies faster, the optional `mfra` box (Movie Fragment Random Access Box) was introduced.
 
-Non fragmented MP4 files had a sync frame table in `stss` that allowed players to start decoding by the nearest keyframe, but the `trun` tables exposed above lack any of this. Also, `trun` boxes don't specify a start time, so in order to know what point in time their frame index starts it's necessary to parse every preceding `moof` box.
-
-To solve both problems, the optional `mfra` box (Movie Fragment Random Access Box) was introduced. It consists of several indices (one per track), placed at the end of the file, listing some sync video frames. For each listed frame, it's position in the file and the position of the `moof` of the fragment containing it is specified. Not all sync frames need to appear in the `mfra` box.
+It consists of several indices (one per track), placed at the end of the file, listing some sync video frames. For each listed frame, it's position in the file and the position of the `moof` of the fragment containing it is specified. Not all sync frames need to appear in the `mfra` box.
 
 The player, once it found the movie was fragmented (by finding the `mvex` box) would look at the end of the file for this index, which would allow it to quickly find the desired playback point.
 
-There is problem with that approach though: boxes cannot normally be read backwards as the size of the box is stated in the beginning of the box, not the end. A reader normally could not differentiate therefore between the size field or arbitrary data stored inside the box. To workaround this limitation, the `mfra` is actually a container with two child box types, like this:
+There is a slight problem with that approach though: boxes cannot normally be read backwards as the size of the box is stated in the beginning of the box, not at the end. A reader normally could not differentiate therefore between the size field or arbitrary data stored inside the box. To workaround this limitation, the `mfra` is actually a container with two child box types, like this:
 
 ```
 mfra (Movie Fragment Random Access Box)
@@ -262,7 +327,7 @@ mfra (Movie Fragment Random Access Box)
  `- mfro (Movie Fragment Random Access Offset Box)
 ```
 
-There is a `tfra` box for each track containing the explain index. The `mfro` on the other hand states contains a single 32 bit integer stating the size of the entire `mfra` box. A reader would read these last bytes, seek appropriately to (size of the file - size of `mfra`) and use the index if actually a `mfra` table is found there.
+There is a `tfra` box for each track containing the explained index. The `mfro` on the other hand states contains a single 32 bit integer stating the size of the entire `mfra` box. A reader would read these last bytes, seek appropriately to (size of the file − size of `mfra`) and use the index if actually a `mfra` table is found there.
 
 Note: Being pedantic, this method is not completely bullet-proof. Technically, a `mdat` box could have at the end of its contained data something that could be parsed like an `mfra` box that also contained something that could be parsed as an `mfro` box, yet not technically be an actual box if the file was completely parsed from start to finish. This could be reproduced by changing the size field of the last `mdat` box to reach the end of the file.
 
