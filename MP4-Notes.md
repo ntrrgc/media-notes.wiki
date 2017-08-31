@@ -65,7 +65,7 @@ Every box starts with a 32-bit big endian integer field specifying its size, inc
 
 Most, but not all boxes are defined in the ISO BMFF spec. An extensive list of boxes including extensions and their related specifications can be found here: http://mp4ra.org/atoms.html
 
-As a guideline, boxes either have data fields or they contain children boxes. This is desirable so that parsers can get the outline an MP4 file even if they don't understand all their boxes. Unfortunately, there are a few exceptions: boxes that contain both data fields and children boxes. For instance -- although it's a rather obscure example, the `trep` box (Track Extension Properties) is a container yet it has an additional `track_id` field to specify what track its children modify.
+As a guideline, boxes either have data fields or they contain children boxes. This is desirable so that parsers can get the outline an MP4 file even if they don't understand all their boxes. Unfortunately, there are a few exceptions: boxes that contain both data fields and children boxes. For instance — although it's a rather obscure example, the `trep` box (Track Extension Properties) is a container yet it has an additional `track_id` field to specify what track its children modify.
 
 A MP4 file is nothing more than an ordered sequence of contiguous boxes. The boundary of an MP4 file is the end of file.
 
@@ -262,7 +262,7 @@ For each track extended in the fragment there is a `traf` box (Track Fragment Bo
 
 ### The tfhd box
 
-`tfhd` has several fields that set some default values for the `trun` boxes of than `traf`, a `track_id` field that specifies what movie track this track fragment corresponds to, flags and -- most importantly -- an optional `base_data_offset` that defines a position within the file that is used as a base to be summed to the offsets found in the `trun` boxes to find the frames. Depending on whether `base_data_offset` is present and other flags there are three ways of addressing frames in fragments:
+`tfhd` has several fields that set some default values for the `trun` boxes of than `traf`, a `track_id` field that specifies what movie track this track fragment corresponds to, flags and — most importantly — an optional `base_data_offset` that defines a position within the file that is used as a base to be summed to the offsets found in the `trun` boxes to find the frames. Depending on whether `base_data_offset` is present and other flags there are three ways of addressing frames in fragments:
 
 * **The sane way:** If `base_data_offset` is not present and the flag `default-base-is-moof` (0x020000) is set, `trun` offsets are relative to the begining of the fragment, that is, the beginning of the `moof` box. This is a reasonable base address, as you can take for granted that positive offsets greater than the size of the fragment don't fall outside of it and does not require you to know the size of previous fragments, which makes it easy to move them into separate files (read about *segmentation* later).
 
