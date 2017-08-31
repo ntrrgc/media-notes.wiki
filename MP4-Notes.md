@@ -278,4 +278,7 @@ c) If the fragment contains it, read the `tfdt` box (Track Fragment Decoding Tim
 
 `tfdt` was actually added in the ISO/IEC 14996-12:2012 coinciding with the standarization of MPEG-DASH, which requires it: Having a box that specifies the starting time of a fragment allows them to be played independently, without needing to provide that time bit out of band. `tfdt` boxes are required by MSE ISO BMFF Bytestream spec. Per spec, browser must run the *append error algorithm* if a `traf` does not contain a `tfdt` box.
 
+Segments
+--------
 
+Also related with MPEG-DASH, ISO/IEC 14496-12:2012 introduced the concept of segments, which are pieces a movie can be split and served separately for streaming.
