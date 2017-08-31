@@ -244,3 +244,39 @@ Each run is encoded in a separate `trun` (Track Fragment Run Box). `trun` boxes 
 As a way of compression, neither frame numbers nor DTS are directly encoded, but sequential `trun` boxes describe sequential sets of sequential frames. DTSs are computed by adding duration to the DTS of the previous frame (initially the last DTS defined in the non-fragmented movie, or more usually, zero).
 
 Also, defaults can be used for all the table columns.
+
+### Seeking in fragmented MP4 files
+
+Fragmented files as defined so far have several problems that come to light when anything more than the bare playing basics is needed, like seeking to random positions.
+
+Non fragmented MP4 files had a sync frame table in `stss` that allowed players to start decoding by the nearest keyframe, but the `trun` tables exposed above lack any of this. Also, `trun` boxes don't specify a start time, so in order to know what point in time their frame index starts it's necessary to parse every preceding `moof` box.
+
+To solve both problems, the optional `mfra` box (Movie Fragment Random Access Box) was introduced. It consists of several indices (one per track), placed at the end of the file, listing some sync video frames. For each listed frame, it's position in the file and the position of the `moof` of the fragment containing it is specified. Not all sync frames need to appear in the `mfra` box.
+
+The player, once it found the movie was fragmented (by finding the `mvex` box) would look at the end of the file for this index, which would allow it to quickly find the desired playback point.
+
+There is problem with that approach though: boxes cannot normally be read backwards as the size of the box is stated in the beginning of the box, not the end. A reader normally could not differentiate therefore between the size field or arbitrary data stored inside the box. To workaround this limitation, the `mfra` is actually a container with two child box types, like this:
+
+```
+mfra (Movie Fragment Random Access Box)
+ `- tfra (Track Fragment Random Access Box)
+ `- mfro (Movie Fragment Random Access Offset Box)
+```
+
+There is a `tfra` box for each track containing the explain index. The `mfro` on the other hand states contains a single 32 bit integer stating the size of the entire `mfra` box. A reader would read these last bytes, seek appropriately to (size of the file - size of `mfra`) and use the index if actually a `mfra` table is found there.
+
+Note: Being pedantic, this method is not completely bullet-proof. Technically, a `mdat` box could have at the end of its contained data something that could be parsed like an `mfra` box that also contained something that could be parsed as an `mfro` box, yet not technically be an actual box if the file was completely parsed from start to finish. This could be reproduced by changing the size field of the last `mdat` box to reach the end of the file.
+
+### Beginning time of fragments
+
+Fragments as explained until nowe don't specify its starting decoding time. There are actually three ways to know the starting time of a fragment:
+
+a) Reading all the `moof` boxes, parsing all their `trun` boxes and summing their frame durations.
+
+b) If performing random access with a `tfra` table, this could also be calculated by looking at the presentation time of the sample specified in it, convert it into composition time, find the associated sample within the `trun` box, which is also specified in `tfra`, calculate its decoding time by subtracting its composition offset and then subtracting the duration of every preceding sample in the fragment.
+
+c) If the fragment contains it, read the `tfdt` box (Track Fragment Decoding Time), which is inside `moof/traf`. This box specifies the exact decoding time of the first sample of the fragment. Although the simple way, this box is not guaranteed to exist or be respected by players.
+
+`tfdt` acquires a new purpose in MSE and MPEG-DASH: Having a box that specifies the starting time of a fragment allows them to be played independently, without needing to provide that time bit out of band. `tfdt` boxes are required by MSE ISO BMFF Bytestream spec. Per spec, browser must run the *append error algorithm* if a `traf` does not contain a `tfdt` box.
+
+
