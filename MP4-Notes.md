@@ -248,7 +248,7 @@ The mere presence of the `mvex` box warns readers that there may be movie fragme
 
 * For each track in the movie there is a `trex` box that sets default values for that track in the following fragments. This is only just another compression trick MP4 uses, as all those values can be later overriden in the individual fragments.
 
-* An optional `trep` container box may also appear for each track, containing "extensions". To date I've found no authoritative references to this box other than in a work-in-progress amendment to ISO/IEC 14496-12:2008 defining the box, but MP4Box creates it nevertheless... empty. Don't worry about it.
+* An optional `trep` container box may also appear for each track, containing extensions. These have been added in ISO/IEC 14996-12:2015 but are not common.
 
 ## Frame indices in fragmented MP4
 
