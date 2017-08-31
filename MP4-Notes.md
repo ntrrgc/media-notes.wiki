@@ -86,11 +86,10 @@ Top level boxes
 * `3gp4`: 3GPP container format (there are also more versions)
 * `3g2a`: 3GPP2 container format (there are also more versions)
 * `isom`: First version of ISO BMFF.
-* `iso2`: Second version of ISO BMFF (and so on with the next)
-* `iso3`
-* `iso4`
-* `iso5`
-* `iso6`
+* `iso2`: Added in ISO/IEC 14496-12:2005
+* `iso3`: Added in ISO/IEC 14496-12:2008
+* `iso4`, `iso5`, `iso6`: Added in ISO/IEC 14496-12:2012
+* `iso7`, `iso8`, `iso9`: Added in ISO/IEC 14496-12:2015
 
 Every new `iso` brand requires support for new boxes. The required boxes for each major brand is specified in the annex E of the ISO BMFF spec.
 
