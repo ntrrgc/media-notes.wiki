@@ -221,7 +221,7 @@ These boxes allow applications to find frames and perform efficient skipping wit
 
 \* Leading frames are frames that, in decoding order arrive after an I-frame, but are presented before it and have no dependencies on it (though it may have dependencies to previous frames). When the playback starts at the presentation timestamp of the I-frame, any leading frames can be skipped and in any case they must not be shown.
 
-![Leading frame graphical explanation](http://imgur.com/fMhmSgp)
+![Leading frame graphical explanation](https://i.imgur.com/fMhmSgp)
 
 Fragmented MP4
 --------------
