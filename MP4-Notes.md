@@ -128,15 +128,17 @@ Not all the contents of `mdat` boxes need to be used. Post-processing applicatio
 Non fragmented vs fragmented vs segmented MP4
 ---------------------------------------------
 
-Fragments and segments are not the same thing, but ISO BMFF Bytestream for MSE requires them to have a 1:1 mapping. This actually makes sense though, as it makes streaming easier.
+Fragments and segments are not the same thing, but ISO BMFF Bytestream for MSE requires them to have a 1:1 mapping. This actually makes some sense, as it makes streaming easier.
 
 Concerning ISO BMFF (or MP4) files in general, not only the subset of those files used in MSE, they may be:
 
- a) Not fragmented nor segmented. This is the most common case.
+ a) Not fragmented. This is the most common case.
 
  b) Fragmented. MP4 fragments were introduced so that video camera devices could record and play very long sequences without worrying about the `moov` box growing so much it collided with the `mdat` box and ensuring that if the power is lost, the video could still be played until the current fragment.
 
-  c) Fragmented and segmented. The idea here is that ordered sets of fragments, named "segments" **can** be extracted from the original file. The word *can* makes it a bit more confusing, as segments can be in separate `.m4s` files or all in the same `.mp4` file.
+  c) Fragmented and segmented files. The idea here is that ordered sets of fragments, named "segments" **can** be extracted from the original file. The word *can* makes it a bit more confusing, as segments can be stored in separate `.m4s` files or all in the same `.mp4` file.
+  
+     The distintiction also becomes much more subtle when you consider that every fragmented movie can be understood also as a segmented movie; it becomes a matter of whether we consider the segments or not.
 
 Note: In an otherwise helpful [MP4Box blog post](https://gpac.wp.imt.fr/2011/02/02/mp4box-fragmentation-segmentation-splitting-and-interleaving/) it is claimed that <del>«Segmentation often implies fragmentation but not necessarily»</del>. This is not true, at least for MP4. ISO/IEC 14496-12:2012 states clearly in the *terms* section (3.1.17) that segments contain either a `moov` box and its associated boxes or one or move *movie fragments* with their associated boxes.
 
