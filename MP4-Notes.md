@@ -140,8 +140,8 @@ Concerning ISO BMFF (or MP4) files in general, not only the subset of those file
 
 Note: In an otherwise helpful [MP4Box blog post](https://gpac.wp.imt.fr/2011/02/02/mp4box-fragmentation-segmentation-splitting-and-interleaving/) it is claimed that <del>«Segmentation often implies fragmentation but not necessarily»</del>. This is not true, at least for MP4. ISO/IEC 14496-12:2012 states clearly in the *terms* section (3.1.17) that segments contain either a `moov` box and its associated boxes or one or move *movie fragments* with their associated boxes.
 
-Frame index in fragmented MP4
------------------------------
+Frame index in non-fragmented MP4
+---------------------------------
 
 When a film is not fragmented, a per-track index of all audio and video frames is stored in `moov/trak/mdia/minf/stbl/{stts,ctts,stss,stsc,stsz,stco}`. Every track has a single one of these boxes. It's a bit confusing because every one of these boxes encodes different but related pieces of data and all of them compress tables with RLE, which makes the spec harder to understand; but the basic idea is that the player reads them when it opens the file and this way it can know for each frame its DTS, CTS, whether it is a sync frame, its size in bytes and its offset within the file.
 
