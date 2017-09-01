@@ -398,3 +398,35 @@ Another markup that can be used alternatively or in conjunction with MPD files i
 * The presentation time covered by the segment.
 
 Note that these layouts and markup formats are not processed by MSE-enabled browsers themselves. Instead, is the client library that must parse one of these in order to find the segments to feed to the MSE API.
+
+## Segmenting media with MP4Box
+
+There are several ways to create segmented media with MP4Box:
+
+* Split a movie in segments covering 60 seconds each, store them all in the same file, with a `sidx` box for each, further decomposing it into a subsegment containing one fragment. These `sidx` boxes are not referred from a top level `sidx` box. An MPD file is also created pointing to each 60-second segment.
+
+      MP4Box -dash 60000 movie.mp4
+
+  A player performing a seek would first read `movie_dashinit.mp4` to find the byte range of the 60-second segment and the location of its `sidx` box. Then, it would read the `sidx` box to find the leaf subsegment (fragment) containing the desired presentation time.
+
+* Same as before, but ensure that every fragment (and therefore every segment) starts with a random access point as required by MSE, even if the durations of the segments are no longer 60 exact seconds.
+
+      MP4Box -dash 60000 -frag-rap movie.mp4
+
+* Same as before, but store each 60 second segment in a different file.
+
+      MP4Box -dash 60000 -frag-rap -segment-name segment_ movie.mp4
+
+  Every segment file contains a single sidx box describing its leaf subsegments (fragments).
+
+  The MPD file no longer includes file offsets, but points to the entire segment files instead, which have `.m4s` extension. A player would find the file, read its `sidx` box and find the leaf subsegment with the desired presentation time.
+
+* Create a one-level deeper segment hierarchy: subdivide each 60-second segment in 4 subsegments which in turn contain the leaf subsegments (fragments).
+
+      MP4Box -dash 60000 -frag-rap -segment-name segment_ -subsegs-per-sidx 4 movie.mp4
+
+  In this configuration there are 5 `sidx` boxes per `.m4s` file: a root one and one for each child subsegment.
+
+* Alternatively, create a daisy chain of subsegments. Subsgements are limited to a few entries, most of them leaf subsegments. The last entry instead points to a nested segment following the same rules, until there are no more leaf segments.
+
+      MP4Box -dash 60000 -frag-rap -segment-name segment_ -daisy-chain movie.mp4
