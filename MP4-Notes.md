@@ -346,4 +346,55 @@ c) If the fragment contains it, read the `tfdt` box (Track Fragment Decoding Tim
 Segments
 --------
 
-Also related with MPEG-DASH, ISO/IEC 14496-12:2012 introduced the concept of segments, which are pieces a movie can be split and served separately for streaming.
+Also related with MPEG-DASH, ISO/IEC 14496-12:2012 introduced the concept of segments, which are pieces a movie that *can* be split and served separately for streaming. The *can* part is very important: a segment may or may not be stored in an independent file, and a file may contain more than one segment.
+
+A segment, as defined in the ISO BMFF spec is either of the following:
+
+a) A portion of a file that includes a `moov` box and its related boxes, not including any fragments.
+
+b) One or more movie fragments.
+
+Usually segmented files do not contain any frames in the non-fragmented part, but this is not a requirement of ISO BMFF.
+
+Segments are confused easily with fragments, so it can be helpful to pick up some similarities and differences from their definitions:
+
+* Every fragmented MP4 file has, per definition, segments.
+* Every fragment constitutes a valid segment.
+* The non-fragmented part of a fragmented MP4 file does not constitute a fragment (per definition) but constitutes a segment.
+* Every fragment contains a single `moof` box but a segment can contain more than one fragment, and therefore, more than one `moof` box.
+
+
+## Segments in MSE
+
+The definition of segments in MSE ISO BMFF is much stricter than in ISO BMFF. A segment, per the MSE definition is either:
+
+a) A portion of a file that includes a `moov` box and its related boxes, not including any fragments. These are called *initialization segments*. Initialization segments must not contain any frames.
+
+b) A movie fragment. These are called *media segments*.
+
+Note than in the MSE definition segments and fragments are much more related than in ISO BMFF. Here are some conclusions:
+
+* Every movie used in MSE is fragmented and has segments.
+* Media segments consist of a single fragment, so they're pretty much the same thing for practical purposes.
+
+MSE also adds more restrictions to segments/fragments that ISO BMFF in other regards:
+
+* Every fragment must start with a sync frame (i.e. fragment used with MSE must not have dependencies on each other).
+* Every fragment must include a `tfdt` box.
+* Every fragment must use movie-fragment relative addressing, as explained in *The thfd box*.
+
+## Reified segments, subsegments and segment trees
+
+The definition of segments does not require any boxes or additional markup. Therefore, any given fragmented movie could be segmented in many different ways (e.g. using one, two or three fragment per segment).
+
+ISO BMFF also defines a *subsegment* as an interval of a segment formed from movie fragments that is also a valid segment. This allows for a recursive description of segments, where every segment can be understood as a set of smaller subsegments.
+
+Streaming implementations may want to define a certain arragment of segments in a certain markup so that clients can find them. MPD files used in MPEG-DASH provide an implementation of such markup out-of-band.
+
+Another markup that can be used alternatively or in conjunction with MPD files is the `sidx` (Segment Index Box). It consists of a table specifying how a segment is subdivided. A file indexed this way usually would have a top level segment containing all all fragments, which is divided with this box. For each subsegment it is specified:
+
+* Whether the entry defines a *leaf* subsegment containing fragments or subsegment that is further subdivided in deeper subsegments.
+* A file offset and size pointing to the begining of the leaf subsegment or — if it's not a leaf subsegment — a deeper `sidx` box.
+* The presentation time covered by the segment.
+
+Note that these layouts and markup formats are not processed by MSE-enabled browsers themselves. Instead, is the client library that must parse one of these in order to find the segments to feed to the MSE API.
