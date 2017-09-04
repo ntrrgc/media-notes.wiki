@@ -75,6 +75,47 @@ The ISO BMFF specification defines boxes in an object oriented way, using class 
 
 Pseudocode is provided to explain the syntax of each box: `if` conditionals blocks may appear around optional fields; `for` loops are used to explain how tables with multiple entries are coded inside the box.
 
+Timestamps and composition
+--------------------------
+
+MP4 was created as a rather ambitious standard. On paper it has many more features than are actually used in the wild and supported by the players nowadays.
+
+One particular area where this ambition is quite evident is the composition system. Understanding it is helpful to grasp important aspects of the format, even if the full extent of its capabilities is never used.
+
+A MP4 file is formed by an arbitrary number of tracks, possibly of different durations. The type of a track is specified in the `handler_type` field of the the `hdlr` box (Handler Reference Box) inside `trak/mdia`. ISO BMFF defines the following values; MP4 defines a few more not covered here.
+ 
+ * `vide`: Video track.
+ * `soun`: Audio track.
+ * `hint`: Streaming hint track: Used by streaming protocols like RTP, its contents are specific to that protocol.
+ * `meta`: Timed metadata track: its frames contain arbitrary data, derived specifications define how to make sense of it. It can be used for subtitles, for instance.
+ * `auxv`: Auxiliary video track: quite exotic, it's a video track that is not supposed to be directly shown, but interpreted in some way by the application, e.g. to represent depth in a movie projected in a 3D scene.
+
+The `tkhd` box (Track Header Box) defines several important parameters:
+
+ * A `track_ID` used to reference the track elsewhere.
+ * A `duration` field that specifies the length of the track without fragments.
+ * `layer`: Higher valiues are further away from the viewer. In theory, this would allow for several audio or video tracks to be played simultaneously.
+ * `matrix`: An [affine transformation matrix](https://en.wikipedia.org/wiki/Transformation_matrix#Affine_transformations) for the video. It could be used to rotate, flip, scale, move or even shear the video. Combined with `layer` this would allow to do fancy things like picture-in-picture without re-encoding.
+ 
+   Real numbers in ISO BMFF are stored in fixed-point binary, with the most significant half representing the integer part and least significant half representing the fractional part.
+ * `alternate_group`: Tracks having the same value in this field are alternative groups: only one of them must be played at a time. For instance, a movie may have audio in several languages, but only one should be chosen.
+
+Tracks contain *samples* which are synonymous with *frames*. Note that for audio, *samples* as understood in MP4 are not individual PCM-samples as usually denoted in other contexts, but refers to *audio frames*: chunks of audio compressed and stored together with a given format (e.g. AAC or MP3). The rest of this document will use the term *frame* in most cases, but bear in mind both terms are synonymous, in particular when reading the ISO specs.
+
+Each frame has three timestamps:
+
+* Decoding Timestamp (DT): It defines a deadline for when the frame should be completely decoded, measured in the time units of the track. Every frame within a track defines a DT. 
+
+  Frames must be decoded in ascending DT order so that their dependencies are fulfilled. MP4 does not define frame-per-frame dependencies in the container format like Matroska does.
+
+* Composition Timestamp (CT): It defines a deadline for when the frame should be ready to be composited with the other layers and shown in the screen, measured in time units of the track. Every frame within a track defines a CT, usually as a delta from DT.
+
+  Special case, relevant only for some video formats: If a frame is never shown directly but it should be decoded nevertheless because it may be referrenced from following frames, CT should be the most negative time that can be represented. The details of this are explained in *Time to Sample Boxes* in the 2015 revision of ISO BMFF, point 8.6.1.1.
+
+* Presentation Timestamp (PT): It defines the time the frame should be shown in the screen, or in the case of an audio frame, when it should be start playing. The difference between PT and CT is that while CT is internal to the track, PT defines time in the context of the overall movie. PT values should be the ones the end user can see in their video or audio player.
+
+  PT and CT will be the same in simple cases, but this is not always the case. An edit list may be used to offset a track a given time, or play different parts of the track at different time intervals of the movie. The latter is rare, but the former is actually quite common and MSE ISO BMFF requires support for it.
+
 Top level boxes
 ---------------
 
