@@ -90,11 +90,10 @@ A MP4 file is formed by an arbitrary number of tracks, possibly of different dur
  * `meta`: Timed metadata track: its frames contain arbitrary data, derived specifications define how to make sense of it. It can be used for subtitles, for instance.
  * `auxv`: Auxiliary video track: quite exotic, it's a video track that is not supposed to be directly shown, but interpreted in some way by the application, e.g. to represent depth in a movie projected in a 3D scene.
 
-The `tkhd` box (Track Header Box) defines several important parameters:
+The `tkhd` box (Track Header Box) defines several notable parameters related to the composition model:
 
  * A `track_ID` used to reference the track elsewhere.
- * A `duration` field that specifies the length of the track without fragments.
- * `layer`: Higher valiues are further away from the viewer. In theory, this would allow for several audio or video tracks to be played simultaneously.
+ * `layer`: Higher values are further away from the viewer. In theory, this would allow for several audio or video tracks to be played simultaneously.
  * `matrix`: An [affine transformation matrix](https://en.wikipedia.org/wiki/Transformation_matrix#Affine_transformations) for the video. It could be used to rotate, flip, scale, move or even shear the video. Combined with `layer` this would allow to do fancy things like picture-in-picture without re-encoding.
  
    Real numbers in ISO BMFF are stored in fixed-point binary, with the most significant half representing the integer part and least significant half representing the fractional part.
@@ -104,17 +103,95 @@ Tracks contain *samples* which are synonymous with *frames*. Note that for audio
 
 Each frame has three timestamps:
 
-* Decoding Timestamp (DT): It defines a deadline for when the frame should be completely decoded, measured in the time units of the track. Every frame within a track defines a DT. 
+* Decoding Timestamp (DT): It defines a deadline for when the frame should be completely decoded, measured in the timeline of the track. Every frame within a track defines a DT. 
 
-  Frames must be decoded in ascending DT order so that their dependencies are fulfilled. MP4 does not define frame-per-frame dependencies in the container format like Matroska does.
+  Frames need to be decoded in ascending DT order so that their dependencies are fulfilled. MP4 does not define frame-per-frame dependencies within the container like Matroska does.
 
-* Composition Timestamp (CT): It defines a deadline for when the frame should be ready to be composited with the other layers and shown in the screen, measured in time units of the track. Every frame within a track defines a CT, usually as a delta from DT.
+* Composition Timestamp (CT): It defines a deadline for when the frame should be ready to be composited with the other layers and shown in the screen, measured in timeline of the track. Every frame within a track defines a CT, usually as a delta from DT.
 
   Special case, relevant only for some video formats: If a frame is never shown directly but it should be decoded nevertheless because it may be referrenced from following frames, CT should be the most negative time that can be represented. The details of this are explained in *Time to Sample Boxes* in the 2015 revision of ISO BMFF, point 8.6.1.1.
 
-* Presentation Timestamp (PT): It defines the time the frame should be shown in the screen, or in the case of an audio frame, when it should be start playing. The difference between PT and CT is that while CT is internal to the track, PT defines time in the context of the overall movie. PT values should be the ones the end user can see in their video or audio player.
+* Presentation Timestamp (PT): It defines the time the frame should be shown in the screen, or in the case of an audio frame, when it should be start playing. The difference between PT and CT is that while CT is track time, PT defines time in the context of the overall movie. PT values should be the ones the end user can see in their video or audio player.
 
-  PT and CT will be the same in simple cases, but this is not always the case. An edit list may be used to offset a track a given time, or play different parts of the track at different time intervals of the movie. The latter is rare, but the former is actually quite common and MSE ISO BMFF requires support for it.
+  The mapping between track time (CT) and movie time (PT) is defined by the edit list of the track. In abscence of an edit list, PT = CT.
+
+* Duration: It defines how long the frame should be played.
+
+Timescale
+---------
+
+MP4 does not standarize a time unit for the container. Instead, it allows authors to use arbitrary time units.
+
+Any movie or track must define a *timescale*: an integer that defines the number of time units that pass in one second. Times and durations related to that track or movie are expressed as an integer number of time units of that timescale.
+
+For instance, if a track specified a timescale of 100, a duration value of 1 would be interpreted as 10 ms. All time values are integers, so it would not be possible to set a duration of 15 ms with that timescale.
+
+Different tracks may, and usually do define different timescales. These are set in `mdhd` (Media Header Box) within `trak/mdia`.
+
+Audio tracks usually use the PCM sampling rate as timescale. This makes a lot of sense: if your track is intended to be played in a sound card capable of playing PCM samples at 48.000 Hz (i.e. the voltage sent to the speakers can be changed every 1/48000 of a second), you don't need a higher timescale than would allow to offset the audio smaller time intervals than the sound card can physically play.
+
+Video tracks use timescales such that it's possible to specify multiples of their intended frame rate exactly. For instance, to accommodate 23.976 fps (or more precisely, 24 frames each 1.001 seconds) — a very common frame rate, intended to be compatible with NTSC players — a timescale of 24000 could be chosen, using durations of 1001 for each frame.
+
+In addition to the track timescales, the overall movie also has its own timescale, defined in `mvhd` (Movie Header Box), just inside `moov`. This timescale is used when non-track-specific time is desired. Usually it has much less precision than the track timescales. Values of 1000 or 600 are not uncommon for this timescale.
+
+Track edit list
+---------------
+
+An edit list may be used to offset a track a given time or play different parts of the track at different time intervals of the movie. The latter is rare, but the former is actually quite common and MSE ISO BMFF requires support for it.
+
+Edit lists are stored in the `elst` box (Edit List Box) that must be the only child of a `edts` (Edit Box) insde the `trak`.
+
+An edit list defines a table with the following fields:
+
+* Movie start time (implicit, initially zero).
+* Movie edit duration (`segment_duration`), in movie time units. The value 0 is special: it is interpreted as "until the end of the track, fragments included".
+* Track start time (`media_time`), in track time units. The value -1 is special, means "don't play this track during that time" (empty edit).
+* Track play rate (`media_rate`): only 1.0 and 0.0 are supported by the spec.
+
+Movie start time is implicit: it corresponds to the sum of the previous edit durations, initially zero.
+
+Each entry of the edit list (or edit) defines a portion of the movie that is fill with a portion of the track. Both portions have the same duration but may start on different times, e.g. a track may play from the beginning when we're at second 5 of the overall movie, or vice versa.
+
+`media_rate` would allow to insert still images instead of moving video, but this is very poorly supported (only QuickTime Player supports this).
+
+Note that not all portions of the movie need to have a portion of the track. It's possible to specify a range of time of the movie where the track would not be played (empty edit). Since ISO BMFF supports layers, another tracks could still be played during that time, although player support for that is quite unlikely.
+
+The behavior when a player finds a region of the movie that is covered by no tracks is not standarized by the spec and varies widely among players: some skip it, some wait (either with still image or blank), some vary depending on whether the gap is at the end of the movie or between edits.
+
+The following is [an example](https://gist.github.com/ntrrgc/9a2c7742bf9d917b540cc8899682e923) of an edit list including a bit of everything:
+
+```python
+Edit = namedtuple("Edit", ["duration", "media_time", "media_rate"])
+
+movie_timescale = 600
+video_track_timescale = 24000
+audio_track_timescale = 48000
+
+def gen_desired_edits(track_timescale):
+    return [
+        # First 5 seconds of the movie consist of the track media from
+        # [4, 4+5) s.
+        Edit(5 * movie_timescale, 4 * track_timescale, 1),
+        # The following 90 seconds of the movie consist of the track media from
+        # [40, 40+90) s.
+        Edit(90 * movie_timescale, 42 * track_timescale, 1),
+        # The following 20 seconds, there is nothing.
+        Edit(20 * movie_timescale, -1, 1),
+        # Then, 10 seconds of video from the beginning of the track
+        Edit(10 * movie_timescale, 0 * track_timescale, 1),
+        # Then, 5 seconds of still image from the first second of the track
+        Edit(5 * movie_timescale, 1 * track_timescale, 0),
+    ]
+```
+
+Edits are not required by the spec to start in sync frame boundaries, but support for that in actual players is very rare (of the ones I tried, only `ffplay` was able to deal with that correctly).
+
+## Simple edit lists
+
+Edit lists are very powerful, but its support among players is very patchy and they are rarely used to their full extent on the wild — and many players don't support them at all.
+
+By far, the most common use of an edit list is offsetting a track by a small amount of time. The ISO BMFF spec recommends such an edit list to be used when compositions offsets are used and the first frame has CT > 0, so that there is actually a frame on PT = 0.
+
 
 Top level boxes
 ---------------
