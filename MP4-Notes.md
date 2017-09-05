@@ -1,5 +1,4 @@
-About the nomenclature of MPEG standards
-----------------------------------------
+# About the nomenclature of MPEG standards
 
 There are a number of MPEG standard sets, from older to recent:
 
@@ -29,8 +28,7 @@ Even if the extension includes a number, the number does not always mean the sam
 
 *Bonus fact*: Did you ever wonder why tagging MP3 files has so many compatibility problems and competing formats? Well, it is because tagging is usually a responsibility of the container... and we have no such thing in MP3 files. The tagging formats used with MP3 (ID3v1, ID3v2 and APE) all exploit some specific features of its data stream, mainly that it's a synchronizing stream where data is skipped until a know MP3 frame header is found.
 
-The MP4 container format standards
-----------------------------------
+# The MP4 container format standards
 
 The MP4 container format is heavily based in the QuickTime container format. This is the reason they are demuxed with `qtdemux` in GStreamer: The differences are small enough they can be handled in the same demuxer. This does not mean that players that handle one necessarily should be able to handle the other though.
 
@@ -56,8 +54,7 @@ A few MPEG standards are freely available here: http://standards.iso.org/ittf/Pu
 
 [Wikipedia has a very nice table with all the MPEG-4 standards.](https://en.wikipedia.org/wiki/MPEG-4#MPEG-4_Parts)
 
-Basics of the MP4 file format
------------------------------
+# Basics of the MP4 file format
 
 MP4 files use a straighforward hierarchical structure called *Box* (formelly called *atom*) to describe all kind of metadata.
 
@@ -75,8 +72,7 @@ The ISO BMFF specification defines boxes in an object oriented way, using class 
 
 Pseudocode is provided to explain the syntax of each box: `if` conditionals blocks may appear around optional fields; `for` loops are used to explain how tables with multiple entries are coded inside the box.
 
-Timestamps and composition
---------------------------
+# Timestamps and composition
 
 MP4 was created as a rather ambitious standard. On paper it has many more features than are actually used in the wild and supported by the players nowadays.
 
@@ -117,8 +113,7 @@ Each frame has three timestamps:
 
 * Duration: It defines how long the frame should be played.
 
-Timescale
----------
+# Timescale
 
 MP4 does not standarize a time unit for the container. Instead, it allows authors to use arbitrary time units.
 
@@ -134,8 +129,7 @@ Video tracks use timescales such that it's possible to specify multiples of thei
 
 In addition to the track timescales, the overall movie also has its own timescale, defined in `mvhd` (Movie Header Box), just inside `moov`. This timescale is used when non-track-specific time is desired. Usually it has much less precision than the track timescales. Values of 1000 or 600 are not uncommon for this timescale.
 
-Track edit list
----------------
+# Track edit list
 
 An edit list may be used to offset a track a given time or play different parts of the track at different time intervals of the movie. The latter is rare, but the former is actually quite common and MSE ISO BMFF requires support for it.
 
@@ -193,8 +187,7 @@ Edit lists are very powerful, but its support among players is very patchy and t
 By far, the most common use of an edit list is offsetting a track by a small amount of time. The ISO BMFF spec recommends such an edit list to be used when compositions offsets are used and the first frame has CT > 0, so that there is actually a frame on PT = 0.
 
 
-Top level boxes
----------------
+# Top level boxes
 
 ### ftyp
 
@@ -243,8 +236,7 @@ Not all the contents of `mdat` boxes need to be used. Post-processing applicatio
 * As comments from authoring or post-processing applications, e.g. `Produced with GPAC 0.7.1-revrelease`.
 * As buffers for editor applications so that the `moov` box can grow a generous size without having to move the `mdat` box following. This is necessary because, as you may remember, all boxes in ISO BMFF are tightly packed: finding an empty area between boxes is an error.
 
-Non fragmented vs fragmented vs segmented MP4
----------------------------------------------
+# Non fragmented vs fragmented vs segmented MP4
 
 Fragments and segments are not the same thing, but ISO BMFF Bytestream for MSE requires them to have a 1:1 mapping. This actually makes some sense, as it makes streaming easier.
 
@@ -260,8 +252,7 @@ The distintiction between the last two becomes much more subtle when you conside
 
 Note: In an otherwise helpful [MP4Box blog post](https://gpac.wp.imt.fr/2011/02/02/mp4box-fragmentation-segmentation-splitting-and-interleaving/) it is claimed that <del>«Segmentation often implies fragmentation but not necessarily»</del>. This is not true, at least for MP4. ISO/IEC 14496-12:2012 states clearly in the *terms* section (3.1.17) that segments contain either a `moov` box and its associated boxes or one or move *movie fragments* with their associated boxes.
 
-Frame index in non-fragmented MP4
----------------------------------
+# Frame index in non-fragmented MP4
 
 When a film is not fragmented, a per-track index of all audio and video frames is stored in `moov/trak/mdia/minf/stbl/{stts,ctts,stss,stsc,stsz,stco}`. Every track has a single one of these boxes. It's a bit confusing because every one of these boxes encodes different but related pieces of data and all of them compress tables with RLE, which makes the spec harder to understand; but the basic idea is that the player reads them when it opens the file and this way it can know for each frame its DTS, CTS, whether it is a sync frame, its size in bytes and its offset within the file.
 
@@ -343,8 +334,7 @@ These boxes allow applications to find frames and perform efficient skipping wit
 
 ![Leading frame graphical explanation](https://i.imgur.com/fMhmSgp.png)
 
-Fragmented MP4
---------------
+# Fragmented MP4
 
 > MP4 fragments were introduced so that video camera devices could record and play very long sequences without worrying about the `moov` box growing so much it collided with the `mdat` box and ensuring that if the power is lost, the video could still be played until the current fragment.
 
@@ -463,8 +453,7 @@ c) If the fragment contains it, read the `tfdt` box (Track Fragment Decoding Tim
 
 `tfdt` was actually added in the ISO/IEC 14996-12:2012 coinciding with the standarization of MPEG-DASH, which requires it: Having a box that specifies the starting time of a fragment allows them to be played independently, without needing to provide that time bit out of band. `tfdt` boxes are required by MSE ISO BMFF Bytestream spec. Per spec, browser must run the *append error algorithm* if a `traf` does not contain a `tfdt` box.
 
-Segments
---------
+# Segments
 
 Also related with MPEG-DASH, ISO/IEC 14496-12:2012 introduced the concept of segments, which are pieces a movie that *can* be split and served separately for streaming. The *can* part is very important: a segment may or may not be stored in an independent file, and a file may contain more than one segment.
 
