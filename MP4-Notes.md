@@ -1,20 +1,19 @@
 Table of Contents
 =================
 
-   * [Table of Contents](#table-of-contents)
    * [About the nomenclature of MPEG standards](#about-the-nomenclature-of-mpeg-standards)
    * [The MP4 container format standards](#the-mp4-container-format-standards)
    * [Basics of the MP4 file format](#basics-of-the-mp4-file-format)
-   * [Timestamps and composition](#timestamps-and-composition)
-   * [Timescale](#timescale)
-   * [Track edit list](#track-edit-list)
-      * [Simple edit lists](#simple-edit-lists)
    * [Top level boxes](#top-level-boxes)
       * [ftyp](#ftyp)
       * [moov](#moov)
       * [moof](#moof)
       * [mdat](#mdat)
       * [free](#free)
+   * [Timestamps and composition](#timestamps-and-composition)
+   * [Timescale](#timescale)
+   * [Track edit list](#track-edit-list)
+      * [Simple edit lists](#simple-edit-lists)
    * [Non fragmented vs fragmented vs segmented MP4](#non-fragmented-vs-fragmented-vs-segmented-mp4)
    * [Frame index in non-fragmented MP4](#frame-index-in-non-fragmented-mp4)
    * [Fragmented MP4](#fragmented-mp4)
@@ -37,7 +36,7 @@ There are a number of MPEG standard sets, from older to recent:
 * MPEG-2 (ISO/IEC 13818)
 * MPEG-4 (ISO/IEC 14496)
 
-Each of these standards is divided into "parts" that act as standards of their own. Each part defines a concrete matter, whilst the standard set scope is much broaded.
+Each of these standards is divided into "parts" that act as standards of their own. Each part defines a concrete matter, whilst the scope of the standard set is much broader.
 
 For instance, MPEG-1 is decomposed in:
 
@@ -47,29 +46,33 @@ For instance, MPEG-1 is decomposed in:
 
 The first one explains the `.mpg` container format. The second one explains a video format derived from H.261 that is used with it, and so on.
 
-Sometimes, parts introduce profiles and/or layers. Regardless of the term used, they both serve to limit the burden of implementors, specially for low power hardware. For instance, MPEG-1 Part 3 introduced three layers, each one defining a different audio compression format:
+Sometimes, parts introduce *profiles* and/or *layers*. Regardless of the term used, they both serve to limit the burden of implementors, specially when dealing with low power hardware. For instance, MPEG-1 Part 3 introduced three layers, each one defining a different audio compression format:
 
-* MPEG-1 Part 3 Layer I. Format for very limited hardware, rapidly became obsolete. Used to use the extensions `.mp1` or `.m1a`.
+* MPEG-1 Part 3 Layer I. Format for very limited hardware that rapidly became obsolete. Used the extensions `.mp1` or `.m1a`.
 * MPEG-1 Part 3 Layer II. Similar to Layer I, with greater compression. Obsolete. Used the extensions `.mp2` or `.m2a`.
-* MPEG-1 Part 3 Layer III. A different, more efficient but with greater requirements audio format, it's the very MP3 we still use today. It uses the extension `.mp3`, of course.
+* MPEG-1 Part 3 Layer III. A different, more efficient but also more demanding audio format; it's the very MP3 we still use today. It uses the extension `.mp3`, of course.
 
-Note the extensions are quite arbitrary and often ambiguous. `.mpg` may refer to the MPEG-1 Part 1  video container, MPEG-2 Part 1 (a more recent version of the format) or any of the previous audio formats. 
+Note: the extensions are quite arbitrary and are often ambiguous. `.mpg` may refer to the MPEG-1 Part 1 video container, MPEG-2 Part 1 (a more recent version of the format) or any of the previous audio formats. 
 
-Even if the extension includes a number, the number does not always mean the same thing. The most notable case of this is `.mp4` vs `.mp3`. `.mp4` is used nowadays exclusively with MPEG-4 Part 14, which is a container format, the number refers to the version of the standard set. On the other hand, in `.mp3` the number refers to the audio layer... In fact, they are so different that `.mp3` files are uncontainerized elementary streams.
+Even if the extension includes a number, the number does not always mean the same thing. The most notable case of this is `.mp4` vs `.mp3`. `.mp4` is used nowadays exclusively with MPEG-4 Part 14, which is a container format; the number refers to the version of the standard set. On the other hand, in `.mp3` the number refers to the audio layer... Actually they are so different that `.mp3` files are uncontainerized elementary streams (they have no container format at all, unlike newer audio formats like Ogg Vorbis or AAC).
 
 *Bonus fact*: Did you ever wonder why tagging MP3 files has so many compatibility problems and competing formats? Well, it is because tagging is usually a responsibility of the container... and we have no such thing in MP3 files. The tagging formats used with MP3 (ID3v1, ID3v2 and APE) all exploit some specific features of its data stream, mainly that it's a synchronizing stream where data is skipped until a know MP3 frame header is found.
 
 # The MP4 container format standards
 
-The MP4 container format is heavily based in the QuickTime container format. This is the reason they are demuxed with `qtdemux` in GStreamer: The differences are small enough they can be handled in the same demuxer. This does not mean that players that handle one necessarily should be able to handle the other though.
+The MP4 container format is heavily based in the QuickTime container format. This is the reason they are demuxed with `qtdemux` in GStreamer: The differences are small enough they can be handled by the same demuxer. This does not mean that players that handle one necessarily should be able to handle the other though.
 
 There have been actually three container formats defined in MPEG-4:
 
-* Following the convention of previous standards sets, ISO/IEC 14496-1:1999 (Systems) defined a container format. It has been since withdrawn.
-* The same standard was revised in 2001 (ISO/IEC 14496-1:2001), replacing the container format with a new one based on QuickTime, sometimes called "MP4 version 1".
-* Shortly thereafter, the previous version was revised and split into ISO/IEC 14496-14:2003, sometimes called "MP4 version 2", which has been revised to this day.
+* ISO/IEC 14496-1:1998 (Systems) defined an ambitious set of standards for mixing and synchronizing audio video as well as raster and vector 2D/3D objects. These were supposed to be used with early transport containers like MPEG-2 Transport Stream, but also defined a minimal *multiplexing* format called *FlexMux* to contain their streams. 
 
-Furthermore, in 2004, MP4 was generalized into ISO Base Media File Format (ISO BMFF). 3GPP and 3GPP2 are two container formats that emerged from this new BMFF but are not MP4. 
+  FlexMux has been since withdrawn and many of the concepts initially defined in this old standard have been scrapped into newer *parts*.
+
+* The same standard was revised in 2001 (ISO/IEC 14496-1:2001), replacing the early container format with a new one based on QuickTime, sometimes called "MP4 version 1".
+
+* Shortly thereafter, the previous version was revised and split into the similar ISO/IEC 14496-14:2003, sometimes called "MP4 version 2", which has been revised to this day.
+
+Furthermore, in 2004, MP4 was generalized into ISO Base Media File Format (ISO BMFF). 3GPP and 3GPP2 are two container formats that emerged from this new base format that are not MP4. 
 
 As a consequence of this trajectory and a desire of separation of concerns, there are several standards defining the MP4 format that may be of relevance.
 
@@ -77,31 +80,83 @@ As a consequence of this trajectory and a desire of separation of concerns, ther
 * ISO/IEC 14496-14 (MP4 File Format) is a short document describing the few differences between ISO BMFF files and MP4 files. It also defines a few MP4-specific boxes: `iods`, `esds`, `mp4a`, `mp4v`, `mp4s` and `stsd`.
 * ISO/IEC 14496-1 (Systems) explains the buffering model, the timing model and a metadata format known as *Object Description Framework* used in MP4.
 * ISO/IEC 14496-10 (Advanced Video Coding or AVC) documents a video compression format identical to H.264. (Freely available)
-* ISO/IEC 14496-15 (Advance Video Coding file format) adds additional requirement to ISO BMFF files containing AVC video. In particular, it describes the following boxes: `avc1` (mandatory), `avcC` (mandatory), `btrt` (recommended for streaming) and `m4ds` boxes.
+* ISO/IEC 14496-15 (Advance Video Coding file format) adds additional requirements to ISO BMFF files containing AVC video. In particular, it describes the following boxes: `avc1` (mandatory), `avcC` (mandatory), `btrt` (recommended for streaming) and `m4ds` boxes.
 * ISO/IEC 14496-2 (Visual) defines an older video compression format heavily based on H.263. It was widely used before H.264 became popular. The famous DivX and Xvid codecs both compressed video to this format.
 * [MSE ISO BMFF Byte Stream Format](https://www.w3.org/TR/mse-byte-stream-format-isobmff/) defines some welcome limitations on the format of MP4 files being used with MSE and details how certain processes required by MSE will be carried out with these files.
 
-A few MPEG standards are freely available here: http://standards.iso.org/ittf/PubliclyAvailableStandards/index.html The rest are sold by ISO in an individual basis.
+A few MPEG standards are freely available here: http://standards.iso.org/ittf/PubliclyAvailableStandards/index.html
+
+The rest are sold by ISO in an individual basis.
 
 [Wikipedia has a very nice table with all the MPEG-4 standards.](https://en.wikipedia.org/wiki/MPEG-4#MPEG-4_Parts)
 
 # Basics of the MP4 file format
 
-MP4 files use a straighforward hierarchical structure called *Box* (formelly called *atom*) to describe all kind of metadata.
+MP4 files use a straighforward hierarchical structure called *Box* (formelly called *atom*) to describe all kinds of metadata.
 
-Every box starts with a 32-bit big endian integer field specifying its size, including the very same size field and any children or field of the box. Following the size, there is the box type, a 4-byte letter code (e.g. `ftyp`, `moov`, `free`, `mdat`...).
+Every box starts with a 32-bit big endian integer `size` field, including the very same size field and any field or child of the box. Following the size, there is the `type` field that contains a 4-byte letter code (e.g. `ftyp`, `moov`, `free`, `mdat`...).
 
 Most, but not all boxes are defined in the ISO BMFF spec. An extensive list of boxes including extensions and their related specifications can be found here: http://mp4ra.org/atoms.html
 
-As a guideline, boxes either have data fields or they contain children boxes. This is desirable so that parsers can get the outline an MP4 file even if they don't understand all their boxes. Unfortunately, there are a few exceptions: boxes that contain both data fields and children boxes. For instance — although it's a rather obscure example, the `trep` box (Track Extension Properties) is a container yet it has an additional `track_id` field to specify what track its children modify.
+As a guideline, boxes either have data fields or they contain children boxes. There are a few exceptions though: boxes that contain both data fields and children boxes. For instance — although it's a rather obscure example, the `trep` box (Track Extension Properties) is a container yet it has an additional `track_id` field to specify what track its children modify.
 
-A MP4 file is nothing more than an ordered sequence of contiguous boxes. The boundary of an MP4 file is the end of file.
+An MP4 file is nothing more than an ordered sequence of contiguous boxes. The boundary of an MP4 file is the *end of file*.
 
-Unlike other hierarchical formats like Matroska or XML, MP4 does not have a single root element. Actually, every useful MP4 file will have several top-level boxes.
+Unlike other hierarchical formats like Matroska or XML, MP4 does not have a single root element. In fact, every useful MP4 file will have many top-level boxes.
 
-The ISO BMFF specification defines boxes in an object oriented way, using class inheritance. The `size` and `type` fields mention above are defined in the class `Box`. Many boxes inherit from a child class named `FullBox` that adds the fields `version` and `flags`. The version field allows spec authors to modify the syntax of a box in non backwards-incompatible ways without changing the box type. The interpretation of flags is box-specific.
+The ISO BMFF specification defines boxes in an object oriented way, using class inheritance. The `size` and `type` fields mentioned above are defined in the class `Box`. Many boxes inherit from a child class named `FullBox` that adds the fields `version` and `flags`. The version field allows spec authors to modify the syntax of a box in backwards-incompatible ways without changing the box type. The interpretation of flags is box-specific.
 
-Pseudocode is provided to explain the syntax of each box: `if` conditionals blocks may appear around optional fields; `for` loops are used to explain how tables with multiple entries are coded inside the box.
+Pseudocode is provided to explain the syntax of each box in the spec: `if` conditionals blocks may appear around optional fields and `for` loops are used to explain how tables with multiple entries are coded inside the box.
+
+# Top level boxes
+
+## ftyp
+
+`ftyp` (File Type Box) serves as a file type declaration. Its mere presence indicates this is a ISO BMFF or QuickTime file. Its first specific field, `major_brand` is a 4 byte string that defines the specific container format, for instance:
+
+* `qt  `: Quick Time container format.
+* `3gp4`: 3GPP container format (there are also more versions)
+* `3g2a`: 3GPP2 container format (there are also more versions)
+* `isom`: First version of ISO BMFF.
+* `iso2`: Added in ISO/IEC 14496-12:2005
+* `iso3`: Added in ISO/IEC 14496-12:2008
+* `iso4`, `iso5`, `iso6`: Added in ISO/IEC 14496-12:2012
+* `iso7`, `iso8`, `iso9`: Added in ISO/IEC 14496-12:2015
+
+Every new `iso` brand requires support for new boxes. The required boxes for each major brand is specified in the annex E of the ISO BMFF spec.
+
+An extensive yet old list of major brands can be found here: http://www.ftyps.com/ 
+
+In addition to the major brand, any number of additional brands can be added. These are referred to as *compatible brands*. These represent features that a player needs in order to play the file. For instance, the `avc1` brand specifies this file has AVC video.
+
+MP4 files, unlike QuickTime, 3GPP and 3GPP2 files, are identified most often by a compatible brand than a major brand. The reverse can occur though, so it's often safer for readers to not make any distinction between the major brand and compatible brands.
+
+* `mp41`: MP4 version 1 defined in ISO/IEC 14496-1:2001, rare.
+* `mp42`: MP4 version 2, much more common.
+
+## moov
+
+`moov` (Movie Box) is a container box. Its children all the metadata of a movie, e.g. how many tracks it has, where the frames are stored... Generally a player needs to read this box in its entirety before it can play anything.
+
+## moof
+
+`moof` (Movie Fragment Box) denotes the start of an MP4 fragment and serves as a container of all the metadata of the fragment. Fragments are an optional feature of MP4, explained later.
+
+## mdat
+
+`mdat` (Media Data Box) is an opaque box where video and/or audio can be stored. It has no fields nor child boxes. It's never read by the demuxer directly. Instead, meta data boxes specify file offsets that must point somewhere inside boxes of this type.
+
+Not all the contents of `mdat` boxes need to be used. Post-processing applications can read the offsets and sizes specified in the metadata to reorganize `mdat` contents in optimized ways (e.g. no wasted space, reorder frames, etc.)
+
+## free
+
+`free` or `skip` (Free Space Box) is very similar to `mdat`, but its contents must not be used anywhere in the file. Post-processing applications can delete all `free` boxes without affecting the presentation, as long as they take care to update the offsets in the meta data.
+
+`free` boxes serve two purposes:
+
+* As comments from authoring or post-processing applications, e.g. `Produced with GPAC 0.7.1-revrelease`.
+* As buffers for editor applications so that the `moov` box can grow a generous size without having to move the `mdat` box following. This is necessary because, as you may remember, all boxes in ISO BMFF are tightly packed: finding an empty area between boxes is an error.
+
 
 # Timestamps and composition
 
@@ -109,7 +164,7 @@ MP4 was created as a rather ambitious standard. On paper it has many more featur
 
 One particular area where this ambition is quite evident is the composition system. Understanding it is helpful to grasp important aspects of the format, even if the full extent of its capabilities is never used.
 
-A MP4 file is formed by an arbitrary number of tracks, possibly of different durations. The type of a track is specified in the `handler_type` field of the the `hdlr` box (Handler Reference Box) inside `trak/mdia`. ISO BMFF defines the following values; MP4 defines a few more not covered here.
+An MP4 file is formed by an arbitrary number of tracks, possibly of different durations. The type of a track is specified in the `handler_type` field of the the `hdlr` box (Handler Reference Box) inside `trak/mdia`. ISO BMFF defines the following values; MP4 defines a few more not covered here.
  
  * `vide`: Video track.
  * `soun`: Audio track.
@@ -217,55 +272,6 @@ Edit lists are very powerful, but its support among players is very patchy and t
 
 By far, the most common use of an edit list is offsetting a track by a small amount of time. The ISO BMFF spec recommends such an edit list to be used when compositions offsets are used and the first frame has CT > 0, so that there is actually a frame on PT = 0.
 
-
-# Top level boxes
-
-## ftyp
-
-`ftyp` (File Type Box) serves as a file type declaration. Its mere presence indicates this is a ISO BMFF or QuickTime file. Its first specific field, `major_brand` is a 4 byte string that defines the specific container format, for instance:
-
-* `qt  `: Quick Time container format.
-* `3gp4`: 3GPP container format (there are also more versions)
-* `3g2a`: 3GPP2 container format (there are also more versions)
-* `isom`: First version of ISO BMFF.
-* `iso2`: Added in ISO/IEC 14496-12:2005
-* `iso3`: Added in ISO/IEC 14496-12:2008
-* `iso4`, `iso5`, `iso6`: Added in ISO/IEC 14496-12:2012
-* `iso7`, `iso8`, `iso9`: Added in ISO/IEC 14496-12:2015
-
-Every new `iso` brand requires support for new boxes. The required boxes for each major brand is specified in the annex E of the ISO BMFF spec.
-
-An extensive yet old list of major brands can be found here: http://www.ftyps.com/ 
-
-In addition to the major brand, any number of additional brands can be added. These are referred to as *compatible brands*. These represent features that a player needs in order to play the file. For instance, the `avc1` brand specifies this file has AVC video.
-
-MP4 files, unlike QuickTime, 3GPP and 3GPP2 files, are identified most often by a compatible brand than a major brand. The reverse can occur though, so it's often safer for readers to not make any distinction between the major brand and compatible brands.
-
-* `mp41`: MP4 version 1 defined in ISO/IEC 14496-1:2001, rare.
-* `mp42`: MP4 version 2, much more common.
-
-## moov
-
-`moov` (Movie Box) is a container box. Its children all the metadata of a movie, e.g. how many tracks it has, where the frames are stored... Generally a player needs to read this box in its entirety before it can play anything.
-
-## moof
-
-`moof` (Movie Fragment Box) denotes the start of an MP4 fragment and serves as a container of all the metadata of the fragment. Fragments are an optional feature of MP4, explained later.
-
-## mdat
-
-`mdat` (Media Data Box) is an opaque box where video and/or audio can be stored. It has no fields nor child boxes. It's never read by the demuxer directly. Instead, meta data boxes specify file offsets that must point somewhere inside boxes of this type.
-
-Not all the contents of `mdat` boxes need to be used. Post-processing applications can read the offsets and sizes specified in the metadata to reorganize `mdat` contents in optimized ways (e.g. no wasted space, reorder frames, etc.)
-
-## free
-
-`free` or `skip` (Free Space Box) is very similar to `mdat`, but its contents must not be used anywhere in the file. Post-processing applications can delete all `free` boxes without affecting the presentation, as long as they take care to update the offsets in the meta data.
-
-`free` boxes serve two purposes:
-
-* As comments from authoring or post-processing applications, e.g. `Produced with GPAC 0.7.1-revrelease`.
-* As buffers for editor applications so that the `moov` box can grow a generous size without having to move the `mdat` box following. This is necessary because, as you may remember, all boxes in ISO BMFF are tightly packed: finding an empty area between boxes is an error.
 
 # Non fragmented vs fragmented vs segmented MP4
 
