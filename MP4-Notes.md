@@ -369,15 +369,15 @@ Finally, these are the mappings defined by each of the boxes. Note that you stil
 
 These boxes allow applications to find frames and perform efficient skipping without needing to know anything about the contained video format.
 
-\* Leading frames are frames that, in decoding order arrive after an I-frame, but are presented before it and have no dependencies on it (though it may have dependencies to previous frames). When the playback starts at the presentation timestamp of the I-frame, any leading frames can be skipped and in any case they must not be shown.
+\* Leading frames are frames that, in decoding order arrive after an I-frame, but are presented before it and have no dependencies on it (though it may have dependencies to previous frames). When the playback starts at the presentation timestamp of the I-frame, the decoding of leading frames can be skipped and in any case they must not be presented.
 
 ![Leading frame graphical explanation](https://i.imgur.com/fMhmSgp.png)
 
 # Fragmented MP4
 
-> MP4 fragments were introduced so that video camera devices could record and play very long sequences without worrying about the `moov` box growing so much it collided with the `mdat` box and ensuring that if the power is lost, the video could still be played until the current fragment.
+> MP4 fragments were introduced so that video camera devices could record and play very long sequences without worrying about the `moov` box growing so much it collided with the `mdat` box and ensuring that if the power is lost, the video could still be played until the last written fragment.
 
-Fragments are blocks of video and audio appended to MP4 files in such a way they extend previous fragments and the original movie. Appending a fragment to a MP4 file does not require modifying previous structures within the file. A video where the last fragment has been lost can be played to that point without issues.
+Fragments are blocks of video and audio appended to MP4 files in such a way they extend the original movie and any preceding fragments. Appending a new fragment to an MP4 file with support for fragmentation does not require modifying previous structures within the file. A video where the last fragment has been lost can be played to that point without issues.
 
 A fragment consists of a `moof` (Movie Fragment Box) followed by any number of `mdat` and `free` boxes.
 
@@ -387,11 +387,11 @@ You can create a fragmented MP4 file very easily with MP4Box. The following code
 
 ## Fragmented movie metadata
 
-Most metadata is similar between fragmented and non-fragmented video, but there are new boxes: not only inside `moof`, but also inside `moov`. These new metadata in `moov` forms the `mvex` box (Movie Extends Box).
+Most metadata is similar between fragmented and non-fragmented video, but there are new boxes: not only inside `moof`, but also inside `moov`. This new metadata in `moov` forms the `mvex` box (Movie Extends Box).
 
 The mere presence of the `mvex` box warns readers that there may be movie fragments in the file, so they should scan the file until the end for them. But also, `mvex` is a container box that has these other boxes inside:
 
-* It may contain a `mehd` box (Movie Extends Box) that says how long is the film in the time units defined in the `timescale` field of `mvhd`. Camcorders can write this box once when they create the file and update it every time they add a new fragment. Doing so does not need to displace any data since it's just a fixed 32 or 64 bit integer.
+* It may contain a `mehd` box (Movie Extends Box) that says how long is the movie, in movie time units. Camcorders can write this box once when they create the file and update it every time they add a new fragment. Doing so does not need to displace any data since it's just a fixed 32 or 64 bit integer.
 
   The `mehd` box allows players to show a status bar without reading the entire file. Unfortunately it's optional and even then, some authoring programs (e.g. MP4Box) include the box but set the field to zero.
 
@@ -401,35 +401,35 @@ The mere presence of the `mvex` box warns readers that there may be movie fragme
 
 ## Frame indices in fragmented MP4
 
-The tables in the section before (`stco`, `stsc` and the like) are not very useful for fragmented MP4: They only describe the part of the movie that is not fragmented. According to the ISO BMFF spec, a movie can have a regular non-fragmented part and then it may have or not have fragments (this way a player not supporting fragments could at least play the non-fragmented part), but for the sake of orthogonality, when a movie is fragmented usually all its frames are in fragments and no frames are in the non-fragmented part. The `moov` box still has the metadata of the movie (e.g. number and type of tracks) but its frame index boxes enumerate no frames.
+The tables from the section before (`stco`, `stsc` and the like) are not very useful for fragmented MP4: They only describe the part of the movie that is not fragmented. According to the ISO BMFF spec, a movie can have a regular non-fragmented part before any fragments (this way a player not supporting fragments could at least play the non-fragmented part), but for the sake of orthogonality, when a movie is fragmented usually all its frames are in fragments and no frames are in the non-fragmented part. The `moov` box still has the metadata of the movie (e.g. number and type of tracks) but its frame index boxes enumerate no frames.
 
-MSE note: This common practice of having no frames in `moov` in fragmented MP4 is actually a mandatory requirement in MSE ISO BMFF spec.
+MSE note: This common practice of having no frames in `moov` in fragmented MP4 becomes a mandatory requirement in the MSE ISO BMFF spec.
 
-Inside of `moof` there are two types of boxes. The first one, `mfhd` (Movie Fragment Header Box) contains a sequence number that serves as a safety check. It's an error to construct a file where fragments are out of order.
+Inside `moof` there are two types of boxes. The first one, `mfhd` (Movie Fragment Header Box) contains a sequence number that serves as a safety check. It's an error to construct a file where fragments are out of order.
 
-For each track extended in the fragment there is a `traf` box (Track Fragment Box) with its frame index. It contains a `tfhd` (Track Fragment Header Box) and several `trun` boxes (Track Fragment Run Box).
+For each track being extended by the fragment there is a `traf` box (Track Fragment Box) with its own frame index. It contains a `tfhd` (Track Fragment Header Box) and several `trun` boxes (Track Fragment Run Box).
 
 ### The tfhd box
 
-`tfhd` has several fields that set some default values for the `trun` boxes of than `traf`, a `track_id` field that specifies what movie track this track fragment corresponds to, flags and — most importantly — an optional `base_data_offset` that defines a position within the file that is used as a base to be summed to the offsets found in the `trun` boxes to find the frames. Depending on whether `base_data_offset` is present and other flags there are three ways of addressing frames in fragments:
+`tfhd` has several fields that set some default values for its neighboring `trun` boxes, a `track_id` field that specifies what track this track fragment corresponds to, some flags and — most importantly — an optional `base_data_offset` that defines a position within the file that is used as a base to be summed to the offsets found in the `trun` boxes in order to locate the frames. Depending on whether `base_data_offset` is present and other flags there are three ways of addressing frames in fragments:
 
-* **The sane way:** If `base_data_offset` is not present and the flag `default-base-is-moof` (0x020000) is set, `trun` offsets are relative to the begining of the fragment, that is, the beginning of the `moof` box. This is a reasonable base address, as you can take for granted that positive offsets greater than the size of the fragment don't fall outside of it and does not require you to know the size of previous fragments, which makes it easy to move them into separate files (read about *segmentation* later).
+* **The sane way:** If `base_data_offset` is not present and the flag `default-base-is-moof` (0x020000) is set, `trun` offsets are relative to the begining of the fragment, that is, the beginning of the `moof` box. This is a reasonable base address, as you can take for granted that positive offsets greater than the size of the fragment don't fall outside of it and does not require you to know the size of previous fragments, which makes it easy to move them into separate files.
 
-  It can be argued that the `base_data_offset` field is actually quite pointless since these defaults already make enough sense and introducing it makes the format unnecessarily complicated. Unfortunately, when MP4 fragments were defined, not only this questionable field was added but this way of addressing frames was not even considered.
+  It could be argued that the `base_data_offset` field is actually quite pointless since these defaults already make enough sense and introducing it makes the format unnecessarily complicated. Unfortunately, when MP4 fragments were defined, not only this questionable field was added but this way of addressing frames was not even considered.
 
   This addressing requires the `iso5` brand as it's not supported in earlier versions of the ISO BMFF spec.
 
 * **The complicated way:** In abscence of both the `base_data_offset` field and the `default-base-is-moof` flag, addressing is different for each track:
 
-  The first\* track uses the `moov` box as the base address, just as in the point below. The second and subsequent tracks in the fragment use the end defined by the preceding track.
+  The first\* track uses the `moov` box as the base address, just as in the point above. The second and subsequent tracks in the fragment use the end defined by the preceding track.
 
   This way fragments can also be moved easily without invalidating their offsets, but this addressing is unfortunately a bit ambiguous and does not work intuitively with interleaving of video and audio frames, given the definition above.
 
-  \* Unfortunately the spec does not clarify a definition of "first track". Does it mean the one whose `traf` comes first, the first one of these to not specify `base_data_offset` nor `default-base-is-moof` or the one with the lowest track ID? I don't know. Often all these possible definitions coincide as `traf` boxes are usually written in track ID and often all use the same kind of addressing.
+  \* Unfortunately the spec does not clarify a definition of "first track". Does it mean the one whose `traf` comes first, the first one of these to not specify `base_data_offset` nor `default-base-is-moof` or the one with the lowest track ID? I don't know. Often all these possible definitions coincide as `traf` boxes are usually written in track ID order and all use the same kind of addressing.
 
 * **The redundant, file-dependent way:** If `base_data_offset` is present, the base address used is the value specified in it, interpreted as an offset from the beginning of the file. This field must be updated if the fragment is moved.
 
-  This way of addressing requires having knowledge of movie file offsets, therefore it's incompatible with MSE, since MSE has no way to know which file and which position within it some media segment pertained to.
+  This way of addressing requires having knowledge of file offsets, therefore it's incompatible with MSE, since MSE has no way to know which file and what position within it a media segment came from.
 
 The MSE ISO BMFF bytestream requires either of the first two ways of addressing. It's an error to use the third in MSE, which must trigger the *Append Error Algorithm*.
 
@@ -437,14 +437,14 @@ The MSE ISO BMFF bytestream requires either of the first two ways of addressing.
 
 For some reason, frame index tables in fragments have a completely different format than frame index tables in the movie header. Fortunately, this format is quite simpler!
 
-Frames of the same track within a fragment are grouped contiguously in *runs* (note in non-fragmented these were called *chunks*, but they are essentially the same thing).
+Frames of the same track within a fragment are grouped contiguously in *runs* (note in non-fragmented media these were called *chunks*, but they are essentially the very same thing).
 
 Each run is encoded in a separate `trun` (Track Fragment Run Box). `trun` boxes specify an offset that is summed to the base offset defined or computed in `tfhd` and defines where the run starts in the file. By decoding `trun` boxes the demuxer obtains a table with the following columns:
 
-* Number of frame
-* Size of the frame in bytes
-* Duration of the frame
-* Composition time offset (CTS − DTS)
+* Number of frame.
+* Size of the frame in bytes.
+* Duration of the frame.
+* Composition time offset (CTS − DTS).
 * *Sample (frame) flags*: An innocent-looking 32 bit field coding all of these. The layout of this field is explained in the definition of `trex` (not `trun`!) within the ISO BMFF spec.
     * Whether this is a sync frame
     * Whether the frame is known to have dependencies on other frames
@@ -454,17 +454,19 @@ Each run is encoded in a separate `trun` (Track Fragment Run Box). `trun` boxes 
     * Its degradation priority
     * The number of padding bits
 
-As a way of compression, neither frame numbers nor DTS are directly encoded, but sequential `trun` boxes describe sequential sets of sequential frames. DTSs are computed by adding duration to the DTS of the previous frame (initially the last DTS defined in the non-fragmented movie, or more usually, zero).
+As a way of achieving compression, neither frame numbers nor DTS are directly encoded, but sequential `trun` boxes describe sequential sets of sequential frames. DTSs are computed by adding duration to the DTS of the previous frame (initially the last DTS + duration defined in the non-fragmented movie, but more usually, zero).
 
-Also, defaults can be used for all the table columns.
+Also, defaults can be set for all the table columns so that fewer columns have to be encoded.
 
-For the *Sample flags* field there is also an optional `first_sample_flags` field that allows to override the default only for the first frame, as it's often the case that a run consists of a sync frame followed by many non-sync frames.
+There is also an optional `first_sample_flags` field that allows to override the *Sample flags* default only for the first frame, as it's often the case that a run consists of a sync frame followed by many non-sync frames, with all the other flags cleared.
 
 ### Seeking in fragmented MP4 files
 
 Seeking in files with lots of fragments is problematic, as normally you would need to scan the entire file in order to read each of the frame indices in the `moof` boxes until that point. To make seeking in long fragmented movies faster, the optional `mfra` box (Movie Fragment Random Access Box) was introduced.
 
-It consists of several indices (one per track), placed at the end of the file, listing some sync video frames. For each listed frame, it's position in the file and the position of the `moof` of the fragment containing it is specified. Not all sync frames need to appear in the `mfra` box.
+It consists of several indices (one per track), placed at the end of the file, listing some sync video frames. For each listed frame, its position in the file and the position of the `moof` of the fragment containing it is specified. Not all sync frames need to appear in the `mfra` box.
+
+The values used in this table are presentation timestamps expressed in the timescale of the track.
 
 The player, once it found the movie was fragmented (by finding the `mvex` box) would look at the end of the file for this index, which would allow it to quickly find the desired playback point.
 
@@ -476,21 +478,21 @@ mfra (Movie Fragment Random Access Box)
  `- mfro (Movie Fragment Random Access Offset Box)
 ```
 
-There is a `tfra` box for each track containing the explained index. The `mfro` on the other hand states contains a single 32 bit integer stating the size of the entire `mfra` box. A reader would read these last bytes, seek appropriately to (size of the file − size of `mfra`) and use the index if actually a `mfra` table is found there.
+There is a `tfra` box for each track containing the explained index. The `mfro` on the other hand contains a single 32 bit integer stating the size of the entire `mfra` box. A reader would read these last bytes, seek appropriately to (size of the file − size of `mfra`) and use the index if actually a `mfra` table is found there.
 
-Note: Being pedantic, this method is not completely bullet-proof. Technically, a `mdat` box could have at the end of its contained data something that could be parsed like an `mfra` box that also contained something that could be parsed as an `mfro` box, yet not technically be an actual box if the file was completely parsed from start to finish. This could be reproduced by changing the size field of the last `mdat` box to reach the end of the file.
+Note: Being pedantic, this method is not completely bullet-proof. Technically, another box (e.g. a `mdat` or `free` box) could have at the end of its contained data something that could be parsed like an `mfra` box that also contained something that could be parsed as an `mfro` box, yet not technically be an actual box if the file was completely parsed from start to finish. This could be reproduced by changing the size field of the last `mdat` box to reach the end of the file.
 
 ### Beginning time of fragments
 
-Fragments as explained until nowe don't specify its starting decoding time. There are actually three ways to know the starting time of a fragment:
+Fragments as explained until now don't specify its starting decoding time. There are actually three ways to know the starting time of a fragment:
 
 a) Reading all the `moof` boxes, parsing all their `trun` boxes and summing their frame durations.
 
-b) If performing random access with a `tfra` table, this could also be calculated by looking at the presentation time of the sample specified in it, convert it into composition time, find the associated sample within the `trun` box, which is also specified in `tfra`, calculate its decoding time by subtracting its composition offset and then subtracting the duration of every preceding sample in the fragment.
+b) If performing random access with a `tfra` table, this could also be calculated by looking at the presentation time of the sample specified in it, convert it into composition time, find the associated sample within the `trun` box, which is also specified in `tfra`, calculate its decoding time by subtracting its composition offset and then subtracting the duration of every preceding sample in the fragment. (As complicated as it sounds, this computation is actually explictly mentioned in the ISO BMFF spec.)
 
-c) If the fragment contains it, read the `tfdt` box (Track Fragment Decoding Time), which is inside `moof/traf`. This box specifies the exact decoding time of the first sample of the fragment. Although the simple way, this box is not guaranteed to exist or be respected by players.
+c) If the fragment contains it, read the `tfdt` box (Track Fragment Decoding Time), which is inside `moof/traf`. This box specifies the exact decoding time of the first sample of the fragment. Although this is the simplest way, this box is not guaranteed to exist or be respected by players.
 
-`tfdt` was actually added in the ISO/IEC 14996-12:2012 coinciding with the standarization of MPEG-DASH, which requires it: Having a box that specifies the starting time of a fragment allows them to be played independently, without needing to provide that time bit out of band. `tfdt` boxes are required by MSE ISO BMFF Bytestream spec. Per spec, browser must run the *append error algorithm* if a `traf` does not contain a `tfdt` box.
+`tfdt` was actually added in the ISO/IEC 14996-12:2012 coinciding with the standarization of MPEG-DASH, which requires it: Having a box that specifies the starting time of a fragment allows them to be played independently without needing to provide that bit out of band. `tfdt` boxes are required by MSE ISO BMFF Bytestream spec. Per spec, browser must run the *append error algorithm* if a `traf` does not contain a `tfdt` box.
 
 # Segments
 
@@ -508,7 +510,7 @@ Segments are confused easily with fragments, so it can be helpful to pick up som
 
 * Every fragmented MP4 file has, per definition, segments.
 * Every fragment constitutes a valid segment.
-* The non-fragmented part of a fragmented MP4 file does not constitute a fragment (per definition) but constitutes a segment.
+* The non-fragmented part of a fragmented MP4 file does not constitute a fragment but constitutes a segment.
 * Every fragment contains a single `moof` box but a segment can contain more than one fragment, and therefore, more than one `moof` box.
 
 
@@ -516,9 +518,9 @@ Segments are confused easily with fragments, so it can be helpful to pick up som
 
 The definition of segments in MSE ISO BMFF is much stricter than in ISO BMFF. A segment, per the MSE definition is either:
 
-a) A portion of a file that includes a `moov` box and its related boxes, not including any fragments. These are called *initialization segments*. Initialization segments must not contain any frames.
+a) A portion of a file that includes a `moov` box and its related boxes, not including any fragments. These are called *initialization segments*. MSE initialization segments must not contain any frames.
 
-b) A movie fragment. These are called *media segments*.
+b) A single movie fragment. These are called *media segments*.
 
 Note than in the MSE definition segments and fragments are much more related than in ISO BMFF. Here are some conclusions:
 
@@ -527,9 +529,9 @@ Note than in the MSE definition segments and fragments are much more related tha
 
 MSE also adds more restrictions to segments/fragments that ISO BMFF in other regards:
 
-* Every fragment must start with a sync frame (i.e. fragment used with MSE must not have dependencies on each other).
+* Every fragment must start with a sync frame (i.e. fragments used with MSE must not have any dependencies on each other).
 * Every fragment must include a `tfdt` box.
-* Every fragment must use movie-fragment relative addressing, as explained in *The thfd box*.
+* Every fragment must use movie-fragment relative addressing, as explained in [#the-tfhd-box](The thfd box).
 
 ## Reified segments, subsegments and segment trees
 
@@ -539,19 +541,19 @@ ISO BMFF also defines a *subsegment* as an interval of a segment formed from mov
 
 Streaming implementations may want to define a certain arragment of segments in a certain markup so that clients can find them. MPD files used in MPEG-DASH provide an implementation of such markup out-of-band.
 
-Another markup that can be used alternatively or in conjunction with MPD files is the `sidx` (Segment Index Box). It consists of a table specifying how a segment is subdivided. A file indexed this way usually would have a top level segment containing all all fragments, which is divided with this box. For each subsegment it is specified:
+Another markup that can be used alternatively or in conjunction with MPD files is the `sidx` (Segment Index Box). It consists of a table specifying how a segment is subdivided. A file indexed this way would usually have a top level segment containing all fragments, which is divided with this box. For each subsegment it is specified:
 
-* Whether the entry defines a *leaf* subsegment containing fragments or subsegment that is further subdivided in deeper subsegments.
+* Whether the entry defines a *leaf* subsegment containing fragments or a subsegment that is further subdivided in deeper subsegments.
 * A file offset and size pointing to the begining of the leaf subsegment or — if it's not a leaf subsegment — a deeper `sidx` box.
-* The presentation time covered by the segment.
+* The presentation time covered by the segment, in a custom timescale specified in the `sidx` box. It's highly recommended that this timescale matches the track timescale.
 
-Note that these layouts and markup formats are not processed by MSE-enabled browsers themselves. Instead, is the client library that must parse one of these in order to find the segments to feed to the MSE API.
+Note that these layouts and markup formats are not processed by MSE-enabled browsers themselves. Instead, is the client library that must parse one or more of these in order to find the segments to feed to the MSE API.
 
 ## Segmenting media with MP4Box
 
 There are several ways to create segmented media with MP4Box:
 
-* Split a movie in segments covering 60 seconds each, store them all in the same file, with a `sidx` box for each, further decomposing it into a subsegment containing one fragment. These `sidx` boxes are not referred from a top level `sidx` box. An MPD file is also created pointing to each 60-second segment.
+* Split a movie in segments covering 60 seconds each, store them all in the same file, with a `sidx` box for each, further decomposing it into a subsegment per fragment. These `sidx` boxes are not referred from a top level `sidx` box. An MPD file is also created pointing to each 60-second segment.
 
       MP4Box -dash 60000 movie.mp4
 
@@ -567,7 +569,7 @@ There are several ways to create segmented media with MP4Box:
 
   Every segment file contains a single sidx box describing its leaf subsegments (fragments).
 
-  The MPD file no longer includes file offsets, but points to the entire segment files instead, which have `.m4s` extension. A player would find the file, read its `sidx` box and find the leaf subsegment with the desired presentation time.
+  The MPD file no longer includes file offsets, but points to the entire segment files instead, which have the `.m4s` extension. A player would find the file, read its `sidx` box and find the leaf subsegment with the desired presentation time.
 
 * Create a one-level deeper segment hierarchy: subdivide each 60-second segment in 4 subsegments which in turn contain the leaf subsegments (fragments).
 
@@ -575,6 +577,6 @@ There are several ways to create segmented media with MP4Box:
 
   In this configuration there are 5 `sidx` boxes per `.m4s` file: a root one and one for each child subsegment.
 
-* Alternatively, create a daisy chain of subsegments. Subsgements are limited to a few entries, most of them leaf subsegments. The last entry instead points to a nested segment following the same rules, until there are no more leaf segments.
+* Alternatively, create a daisy chain of subsegments. Subsgements are limited to a few entries, all except the last are leaf subsegments; the last entry instead points to a nested segment following the same rules, until there are no more leaf segments.
 
       MP4Box -dash 60000 -frag-rap -segment-name segment_ -daisy-chain movie.mp4
