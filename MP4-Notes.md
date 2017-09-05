@@ -112,9 +112,9 @@ Pseudocode is provided to explain the syntax of each box in the spec: `if` condi
 
 ## ftyp
 
-`ftyp` (File Type Box) serves as a file type declaration. Its mere presence indicates this is a ISO BMFF or QuickTime file. Its first specific field, `major_brand` is a 4 byte string that defines the specific container format, for instance:
+`ftyp` (File Type Box) serves as a file type declaration. Its mere presence indicates this is an ISO BMFF or QuickTime file. Its first specific field, `major_brand` is a 4 byte string that defines the specific container format, for instance:
 
-* `qt  `: Quick Time container format.
+* `qt  ` (padded with spaces to the right): Quick Time container format.
 * `3gp4`: 3GPP container format (there are also more versions)
 * `3g2a`: 3GPP2 container format (there are also more versions)
 * `isom`: First version of ISO BMFF.
@@ -125,7 +125,7 @@ Pseudocode is provided to explain the syntax of each box in the spec: `if` condi
 
 Every new `iso` brand requires support for new boxes. The required boxes for each major brand is specified in the annex E of the ISO BMFF spec.
 
-An extensive yet old list of major brands can be found here: http://www.ftyps.com/ 
+An old yet extensive list of major brands can be found here: http://www.ftyps.com/ 
 
 In addition to the major brand, any number of additional brands can be added. These are referred to as *compatible brands*. These represent features that a player needs in order to play the file. For instance, the `avc1` brand specifies this file has AVC video.
 
@@ -136,21 +136,21 @@ MP4 files, unlike QuickTime, 3GPP and 3GPP2 files, are identified most often by 
 
 ## moov
 
-`moov` (Movie Box) is a container box. Its children all the metadata of a movie, e.g. how many tracks it has, where the frames are stored... Generally a player needs to read this box in its entirety before it can play anything.
+`moov` (Movie Box) is a container box. Its children define all the metadata of the movie, e.g. how many tracks it has, where the frames are stored... Generally a player needs to read this box in its entirety before it can play anything.
 
 ## moof
 
-`moof` (Movie Fragment Box) denotes the start of an MP4 fragment and serves as a container of all the metadata of the fragment. Fragments are an optional feature of MP4, explained later.
+`moof` (Movie Fragment Box) denotes the start of a fragment and serves as a container of all the metadata of the fragment. Fragments are an optional feature of ISO BMFF, explained later.
 
 ## mdat
 
-`mdat` (Media Data Box) is an opaque box where video and/or audio can be stored. It has no fields nor child boxes. It's never read by the demuxer directly. Instead, meta data boxes specify file offsets that must point somewhere inside boxes of this type.
+`mdat` (Media Data Box) is an opaque box where video and/or audio can be stored. It has no fields nor child boxes. It's never decoded by the demuxer directly. Instead, meta data boxes inside `moov` or `moof` specify file offsets that must point somewhere inside a box of this type.
 
-Not all the contents of `mdat` boxes need to be used. Post-processing applications can read the offsets and sizes specified in the metadata to reorganize `mdat` contents in optimized ways (e.g. no wasted space, reorder frames, etc.)
+Not all the contents of `mdat` boxes need to be used. Authoring programs may allocate a big `mdat` box and then only use areas inside it as needed. Post-processing applications can read the offsets and sizes specified in the metadata to reorganize `mdat` contents in optimized ways (e.g. no wasted space, reorder frames in decoding order, etc.)
 
 ## free
 
-`free` or `skip` (Free Space Box) is very similar to `mdat`, but its contents must not be used anywhere in the file. Post-processing applications can delete all `free` boxes without affecting the presentation, as long as they take care to update the offsets in the meta data.
+`free` or `skip` (Free Space Box) is very similar to `mdat`, but its contents must not be used anywhere in the file. Post-processing applications can delete all `free` boxes without affecting the presentation, as long as they take care to update the offsets in the meta data that may point to data in more meaningful boxes.
 
 `free` boxes serve two purposes:
 
@@ -164,7 +164,7 @@ MP4 was created as a rather ambitious standard. On paper it has many more featur
 
 One particular area where this ambition is quite evident is the composition system. Understanding it is helpful to grasp important aspects of the format, even if the full extent of its capabilities is never used.
 
-An MP4 file is formed by an arbitrary number of tracks, possibly of different durations. The type of a track is specified in the `handler_type` field of the the `hdlr` box (Handler Reference Box) inside `trak/mdia`. ISO BMFF defines the following values; MP4 defines a few more not covered here.
+An MP4 file is formed by an arbitrary number of tracks, possibly of different durations. The type of a track is specified in the `handler_type` field of the the `hdlr` box (Handler Reference Box) inside `moov/trak/mdia`. ISO BMFF defines the following values; MP4 defines a few more not covered here.
  
  * `vide`: Video track.
  * `soun`: Audio track.
@@ -172,46 +172,48 @@ An MP4 file is formed by an arbitrary number of tracks, possibly of different du
  * `meta`: Timed metadata track: its frames contain arbitrary data, derived specifications define how to make sense of it. It can be used for subtitles, for instance.
  * `auxv`: Auxiliary video track: quite exotic, it's a video track that is not supposed to be directly shown, but interpreted in some way by the application, e.g. to represent depth in a movie projected in a 3D scene.
 
-The `tkhd` box (Track Header Box) defines several notable parameters related to the composition model:
+The `tkhd` box (Track Header Box) in `moov/trak` defines several notable parameters related to the composition model:
 
  * A `track_ID` used to reference the track elsewhere.
  * `layer`: Higher values are further away from the viewer. In theory, this would allow for several audio or video tracks to be played simultaneously.
  * `matrix`: An [affine transformation matrix](https://en.wikipedia.org/wiki/Transformation_matrix#Affine_transformations) for the video. It could be used to rotate, flip, scale, move or even shear the video. Combined with `layer` this would allow to do fancy things like picture-in-picture without re-encoding.
  
    Real numbers in ISO BMFF are stored in fixed-point binary, with the most significant half representing the integer part and least significant half representing the fractional part.
- * `alternate_group`: Tracks having the same value in this field are alternative groups: only one of them must be played at a time. For instance, a movie may have audio in several languages, but only one should be chosen.
+ * `alternate_group`: Tracks having the same value in this field are alternative groups: only one track from each group must be played at the same time. For instance, a movie may have audio in several languages, but only one should be chosen.
 
-Tracks contain *samples* which are synonymous with *frames*. Note that for audio, *samples* as understood in MP4 are not individual PCM-samples as usually denoted in other contexts, but refers to *audio frames*: chunks of audio compressed and stored together with a given format (e.g. AAC or MP3). The rest of this document will use the term *frame* in most cases, but bear in mind both terms are synonymous, in particular when reading the ISO specs.
+Tracks contain *samples* which are synonymous with *frames*. Note that for audio, *samples* as understood in MP4 are not individual PCM-samples as usually denoted in other contexts, but refer instead to *audio frames*: chunks of audio compressed and stored together with a given format (e.g. AAC or MP3). The rest of this document will use the term *frame* in most cases, but bear in mind both terms are synonymous, in particular when reading the ISO specs.
 
 Each frame has three timestamps:
 
-* Decoding Timestamp (DT): It defines a deadline for when the frame should be completely decoded, measured in the timeline of the track. Every frame within a track defines a DT. 
+* **Decoding Timestamp (DT):** It defines a deadline for when the frame should be completely decoded, measured in the timeline of the track. Every frame within a track has a DT associated. 
 
   Frames need to be decoded in ascending DT order so that their dependencies are fulfilled. MP4 does not define frame-per-frame dependencies within the container like Matroska does.
 
-* Composition Timestamp (CT): It defines a deadline for when the frame should be ready to be composited with the other layers and shown in the screen, measured in timeline of the track. Every frame within a track defines a CT, usually as a delta from DT.
+* **Composition Timestamp (CT):** It defines a deadline for when the frame should be ready to be composited with the other layers and shown in the screen, measured in the timeline of the track. Every frame within a track defines a CT, usually as an offset from DT.
 
-  Special case, relevant only for some video formats: If a frame is never shown directly but it should be decoded nevertheless because it may be referrenced from following frames, CT should be the most negative time that can be represented. The details of this are explained in *Time to Sample Boxes* in the 2015 revision of ISO BMFF, point 8.6.1.1.
+  *Special case, relevant only for some video formats:* If a frame is never shown directly but it should be decoded nevertheless because it may be referrenced from following frames, CT should be the most negative time that can be represented. The details of this are explained in *Time to Sample Boxes* in the 2015 revision of ISO BMFF, point 8.6.1.1.
 
-* Presentation Timestamp (PT): It defines the time the frame should be shown in the screen, or in the case of an audio frame, when it should be start playing. The difference between PT and CT is that while CT is track time, PT defines time in the context of the overall movie. PT values should be the ones the end user can see in their video or audio player.
+* **Presentation Timestamp (PT):** It defines the time the frame should be shown in the screen, or in the case of an audio frame, when it should be start playing. The difference between PT and CT is that while CT is track time, PT defines time in the context of the overall movie. PT values should be the ones the end user can see in their video or audio player.
 
   The mapping between track time (CT) and movie time (PT) is defined by the edit list of the track. In abscence of an edit list, PT = CT.
 
-* Duration: It defines how long the frame should be played.
+* **Duration:** It defines how long the frame should be played for.
 
 # Timescale
 
 MP4 does not standarize a time unit for the container. Instead, it allows authors to use arbitrary time units.
 
-Any movie or track must define a *timescale*: an integer that defines the number of time units that pass in one second. Times and durations related to that track or movie are expressed as an integer number of time units of that timescale.
+Any movie or track must define a *timescale*: an integer that defines the number of time units that pass in one second. Times and durations related to that movie or track are expressed as an integer number of time units of that timescale.
 
-For instance, if a track specified a timescale of 100, a duration value of 1 would be interpreted as 10 ms. All time values are integers, so it would not be possible to set a duration of 15 ms with that timescale.
+For instance, if a track specified a timescale of 100, a duration value of 1 would be interpreted as 10 ms. All time values are integers, so it would not be possible to represent a duration or time offset of 15 ms with that timescale.
 
 Different tracks may, and usually do define different timescales. These are set in `mdhd` (Media Header Box) within `trak/mdia`.
 
-Audio tracks usually use the PCM sampling rate as timescale. This makes a lot of sense: if your track is intended to be played in a sound card capable of playing PCM samples at 48.000 Hz (i.e. the voltage sent to the speakers can be changed every 1/48000 of a second), you don't need a higher timescale than would allow to offset the audio smaller time intervals than the sound card can physically play.
+Audio tracks usually use the PCM sampling rate as timescale. This makes a lot of sense: if your track is intended to be played with a sound card capable of playing PCM samples at 48.000 Hz (i.e. the voltage sent to the speakers can be changed every 1/48000 of a second), you don't need a higher timescale than would allow to offset the audio smaller time intervals than the sound card can physically play.
 
 Video tracks use timescales such that it's possible to specify multiples of their intended frame rate exactly. For instance, to accommodate 23.976 fps (or more precisely, 24 frames each 1.001 seconds) — a very common frame rate, intended to be compatible with NTSC players — a timescale of 24000 could be chosen, using durations of 1001 for each frame.
+
+![1001\ \cancel{units} \cdot \frac{1\ second}{24000\ \cancel{units}} = \frac{1001}{24000}\ seconds = \frac{24000}{1001}\ Hz \approx 23.976 Hz](http://chart.apis.google.com/chart?cht=tx&chl=1001\%20\cancel{units}%20\cdot%20\frac{1\%20second}{24000\%20\cancel{units}}%20=%20\frac{1001}{24000}\%20seconds%20=%20\frac{24000}{1001}\%20Hz%20\approx%2023.976%20Hz)
 
 In addition to the track timescales, the overall movie also has its own timescale, defined in `mvhd` (Movie Header Box), just inside `moov`. This timescale is used when non-track-specific time is desired. Usually it has much less precision than the track timescales. Values of 1000 or 600 are not uncommon for this timescale.
 
