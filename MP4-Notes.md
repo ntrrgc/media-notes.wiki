@@ -349,7 +349,8 @@ Finally, these are the mappings defined by each of the boxes. Note that you stil
 <tr>
 <td><code>padb</code></td>
 <td>Padding Bits Box</td>
-<td>number of frame ➝ number of padding bits in the last byte of the frame (needed when a video or audio format is not byte-oriented and the decoder needs to be fed a number of bits that may not be a multiple of 8)</td>
+<td>number of frame ➝ number of padding bits in the last byte of the frame
+<br>(needed when a video or audio format is not byte-oriented and the decoder needs to be fed a number of bits that may not be a multiple of 8)</td>
 </tr>
 <tr>
 <td><code>sdtp</code></td>
@@ -359,7 +360,8 @@ Finally, these are the mappings defined by each of the boxes. Note that you stil
 <tr>
 <td><code>stdp</code></td>
 <td>Degradation Priority Box</td>
-<td>number of frame ➝ degradation priority (not currently used by neither gstreamer nor ffmpeg, but it would hint which frames are the least harmful to drop)
+<td>number of frame ➝ degradation priority
+<br>(not currently used by neither gstreamer nor ffmpeg, but it would hint which frames are the least harmful to drop)
 <br><small>...or so I think, according to the ISO BMFF spec «specifications derived from this define the exact meaning» but I've not read any of them so far</small></td>
 </tr>
 </tbody>
