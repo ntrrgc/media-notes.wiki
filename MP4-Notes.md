@@ -1,3 +1,33 @@
+Table of Contents
+=================
+
+   * [About the nomenclature of MPEG standards](#about-the-nomenclature-of-mpeg-standards)
+   * [The MP4 container format standards](#the-mp4-container-format-standards)
+   * [Basics of the MP4 file format](#basics-of-the-mp4-file-format)
+   * [Timestamps and composition](#timestamps-and-composition)
+   * [Timescale](#timescale)
+   * [Track edit list](#track-edit-list)
+      * [Simple edit lists](#simple-edit-lists)
+   * [Top level boxes](#top-level-boxes)
+         * [ftyp](#ftyp)
+         * [moov](#moov)
+         * [moof](#moof)
+         * [mdat](#mdat)
+         * [free](#free)
+   * [Non fragmented vs fragmented vs segmented MP4](#non-fragmented-vs-fragmented-vs-segmented-mp4)
+   * [Frame index in non-fragmented MP4](#frame-index-in-non-fragmented-mp4)
+   * [Fragmented MP4](#fragmented-mp4)
+      * [Fragmented movie metadata](#fragmented-movie-metadata)
+      * [Frame indices in fragmented MP4](#frame-indices-in-fragmented-mp4)
+         * [The tfhd box](#the-tfhd-box)
+         * [The trun boxes](#the-trun-boxes)
+         * [Seeking in fragmented MP4 files](#seeking-in-fragmented-mp4-files)
+         * [Beginning time of fragments](#beginning-time-of-fragments)
+   * [Segments](#segments)
+      * [Segments in MSE](#segments-in-mse)
+      * [Reified segments, subsegments and segment trees](#reified-segments-subsegments-and-segment-trees)
+      * [Segmenting media with MP4Box](#segmenting-media-with-mp4box)
+
 # About the nomenclature of MPEG standards
 
 There are a number of MPEG standard sets, from older to recent:
