@@ -221,24 +221,24 @@ In addition to the track timescales, the overall movie also has its own timescal
 
 An edit list may be used to offset a track a given time or play different parts of the track at different time intervals of the movie. The latter is rare, but the former is actually quite common and MSE ISO BMFF requires support for it.
 
-Edit lists are stored in the `elst` box (Edit List Box) that must be the only child of a `edts` (Edit Box) insde the `trak`.
+Edit lists are stored in the `elst` box (Edit List Box) that must be the only child of a `edts` (Edit Box) inside `trak` (Track Box).
 
 An edit list defines a table with the following fields:
 
-* Movie start time (implicit, initially zero).
-* Movie edit duration (`segment_duration`), in movie time units. The value 0 is special: it is interpreted as "until the end of the track, fragments included".
-* Track start time (`media_time`), in track time units. The value -1 is special, means "don't play this track during that time" (empty edit).
-* Track play rate (`media_rate`): only 1.0 and 0.0 are supported by the spec.
+* **Movie edit start time** (implicit, initially zero).
+* **Movie edit duration** (`segment_duration`), in movie time units. The value 0 is special: it is interpreted as "until the end of the track, fragments included".
+* **Track start time** (`media_time`), in track time units. The value -1 is special, means "don't play this track for the duration of the edit" (*empty edit*).
+* **Track play rate** (`media_rate`): only 1.0 and 0.0 are supported by the spec.
 
 Movie start time is implicit: it corresponds to the sum of the previous edit durations, initially zero.
 
-Each entry of the edit list (or edit) defines a portion of the movie that is fill with a portion of the track. Both portions have the same duration but may start on different times, e.g. a track may play from the beginning when we're at second 5 of the overall movie, or vice versa.
+Each entry of the edit list (or edit) defines a portion of the movie that is fill with a portion of the track. Both portions have the same duration but may start on different times, e.g. a track may start playing from the beginning when we're at second 5 of the overall movie, or vice versa.
 
 `media_rate` would allow to insert still images instead of moving video, but this is very poorly supported (only QuickTime Player supports this).
 
-Note that not all portions of the movie need to have a portion of the track. It's possible to specify a range of time of the movie where the track would not be played (empty edit). Since ISO BMFF supports layers, another tracks could still be played during that time, although player support for that is quite unlikely.
+Note that not all portions of the movie need to have a portion of the track. It's possible to specify a range of time of the movie where the track would not be played (*empty edit*). Since ISO BMFF supports layers, another tracks could still be played during that time, although player support for that is quite unlikely.
 
-The behavior when a player finds a region of the movie that is covered by no tracks is not standarized by the spec and varies widely among players: some skip it, some wait (either with still image or blank), some vary depending on whether the gap is at the end of the movie or between edits.
+The behavior when a player finds a region of the movie that is not covered by any track is not standarized by the spec and varies widely among players: some skip it, some wait (either with still image or blank), some vary depending on whether the gap is at the end of the movie or between edits.
 
 The following is [an example](https://gist.github.com/ntrrgc/9a2c7742bf9d917b540cc8899682e923) of an edit list including a bit of everything:
 
@@ -256,7 +256,7 @@ def gen_desired_edits(track_timescale):
         Edit(5 * movie_timescale, 4 * track_timescale, 1),
         # The following 90 seconds of the movie consist of the track media from
         # [40, 40+90) s.
-        Edit(90 * movie_timescale, 42 * track_timescale, 1),
+        Edit(90 * movie_timescale, 40 * track_timescale, 1),
         # The following 20 seconds, there is nothing.
         Edit(20 * movie_timescale, -1, 1),
         # Then, 10 seconds of video from the beginning of the track
@@ -272,36 +272,34 @@ Edits are not required by the spec to start in sync frame boundaries, but suppor
 
 Edit lists are very powerful, but its support among players is very patchy and they are rarely used to their full extent on the wild — and many players don't support them at all.
 
-By far, the most common use of an edit list is offsetting a track by a small amount of time. The ISO BMFF spec recommends such an edit list to be used when compositions offsets are used and the first frame has CT > 0, so that there is actually a frame on PT = 0.
+By far, the most common use case of an edit list is offsetting a track by a small amount of time. The ISO BMFF spec recommends such an edit list to be used when compositions offsets are used and the first frame has CT > 0, so that there is actually a frame on PT = 0.
 
 
 # Non fragmented vs fragmented vs segmented MP4
 
 Fragments and segments are not the same thing, but ISO BMFF Bytestream for MSE requires them to have a 1:1 mapping. This actually makes some sense, as it makes streaming easier.
 
-Concerning ISO BMFF (or MP4) files in general, not only the subset of those files used in MSE, they may be:
+Concerning ISO BMFF (or MP4) files in general, not only the subset of those files used in MSE, a movie may be:
 
  a) Not fragmented. This is the most common case.
 
- b) Fragmented. MP4 fragments were introduced so that video camera devices could record and play very long sequences without worrying about the `moov` box growing so much it collided with the `mdat` box and ensuring that if the power is lost, the video could still be played until the current fragment.
+ b) Fragmented. MP4 fragments were introduced so that video camera devices could record and play very long sequences without worrying about the `moov` box growing so much it collided with the `mdat` box and ensuring that if the power is lost, the video could still be played until the last written fragment.
 
  c) Fragmented and segmented files. The idea here is that ordered sets of fragments, named "segments" **can** be extracted from the original file. The word *can* makes it a bit more confusing, as segments can be stored in separate `.m4s` files or all in the same `.mp4` file.
   
-The distintiction between the last two becomes much more subtle when you consider that every fragmented movie can be understood also as a segmented movie; it becomes a matter of whether we consider the segments or not.
-
-Note: In an otherwise helpful [MP4Box blog post](https://gpac.wp.imt.fr/2011/02/02/mp4box-fragmentation-segmentation-splitting-and-interleaving/) it is claimed that <del>«Segmentation often implies fragmentation but not necessarily»</del>. This is not true, at least for MP4. ISO/IEC 14496-12:2012 states clearly in the *terms* section (3.1.17) that segments contain either a `moov` box and its associated boxes or one or move *movie fragments* with their associated boxes.
+The distintiction between the last two becomes much more subtle when you consider that every fragmented movie can be understood also as a segmented movie; it becomes a matter of whether we consider the segments or not. More on that in the [#segments](Segments) section.
 
 # Frame index in non-fragmented MP4
 
-When a film is not fragmented, a per-track index of all audio and video frames is stored in `moov/trak/mdia/minf/stbl/{stts,ctts,stss,stsc,stsz,stco}`. Every track has a single one of these boxes. It's a bit confusing because every one of these boxes encodes different but related pieces of data and all of them compress tables with RLE, which makes the spec harder to understand; but the basic idea is that the player reads them when it opens the file and this way it can know for each frame its DTS, CTS, whether it is a sync frame, its size in bytes and its offset within the file.
+When a film is not fragmented, a per-track index of all audio and video frames is stored in `moov/trak/mdia/minf/stbl/{stts,ctts,stss,stsc,stsz,stco}`. Every track has a single one of these boxes, though some of them are optional. It's a bit confusing because every one of these boxes encodes different but related pieces of data and all of them compress tables with RLE, which makes the spec harder to understand; but the basic idea is that the player reads them when it opens the file and this way it can know for each frame its DTS, CTS, whether it is a sync frame, its size in bytes and its offset within the file.
 
 *Note about RLE (1):* RLE (Run-length encoding) is a simple compression method that works like this: Suppose you have a large array of values (these values may be bytes, 32-bit integer or whatever you want) but many values stored contiguously are equal. With RLE, instead of repeating the same values all over the array, you store an array of compressed entries instead, each consisting of a single value and a header saying how many items share the same value. The ISO BMFF spec uses this technique very extensively when encoding tables, so watch for it.
 
-*Note about RLE (2):* In order for RLE to work with some tables, often fields are modified to use delta encoding. For instance, instead of storing a list of DTS', a table may encode the difference between the DTS of the frame referred by that entry and the previous one. That way, in the most common case where every frame has the same duration the table is reduced to a single RLE compressed entry. Watch for this too when reading the spec.
+*Note about RLE (2):* In order for RLE to work with some tables, often fields are modified to use delta encoding. For instance, instead of storing a list of DTS, a table may encode the difference between the DTS of the frame referred by that entry and the previous one. This way, in the most common case where every frame has the same duration, the table is reduced to a single RLE compressed entry. Watch for this too when reading the spec.
 
 *Note about RLE (3):* RLE is a general compression schema that may be implemented in several equivalent ways. Although most compressed tables in ISO BMFF use a field specifying how many entries have the same value (e.g. `sample_count` in `stts`), a few other tables specify instead the index of the first different element (e.g. `first_chunk` in `stsc`).
 
-Making the tables more compressed at the expense of making the index more confusing, the format establishes that frames are stored in *chunks* within the file. Frames within the same chunk are stored contiguously (with zero-byte separation).
+Furthermore — this time not related to RLE, in order to make the tables more compressed at the expense of making the index a little more confusing, the format establishes that frames are stored in *chunks* within the file. Frames within the same chunk are stored contiguously (with zero-byte separation).
 
 Finally, these are the mappings defined by each of the boxes. Note that you still need to read the spec if you want to make sense of the fields within these boxes, but having this list handy will serve as a hint of where and what you should be looking for.
 
@@ -351,7 +349,7 @@ Finally, these are the mappings defined by each of the boxes. Note that you stil
 <tr>
 <td><code>padb</code></td>
 <td>Padding Bits Box</td>
-<td>number of frame ➝ number of padding bits in the last byte of the frame (needed when a format is not byte-oriented)     </td>
+<td>number of frame ➝ number of padding bits in the last byte of the frame (needed when a video or audio format is not byte-oriented and the decoder needs to be fed a number of bits that may not be a multiple of 8)</td>
 </tr>
 <tr>
 <td><code>sdtp</code></td>
@@ -361,7 +359,7 @@ Finally, these are the mappings defined by each of the boxes. Note that you stil
 <tr>
 <td><code>stdp</code></td>
 <td>Degradation Priority Box</td>
-<td>number of frame degradation priority (not currently used by neither gstreamer nor ffmpeg, but it would hint which frames are the least harmful to drop)
+<td>number of frame ➝ degradation priority (not currently used by neither gstreamer nor ffmpeg, but it would hint which frames are the least harmful to drop)
 <br><small>...or so I think, according to the ISO BMFF spec «specifications derived from this define the exact meaning» but I've not read any of them so far</small></td>
 </tr>
 </tbody>
