@@ -1,6 +1,7 @@
 Table of Contents
 =================
 
+   * [Table of Contents](#table-of-contents)
    * [About the nomenclature of MPEG standards](#about-the-nomenclature-of-mpeg-standards)
    * [The MP4 container format standards](#the-mp4-container-format-standards)
    * [Basics of the MP4 file format](#basics-of-the-mp4-file-format)
@@ -9,11 +10,11 @@ Table of Contents
    * [Track edit list](#track-edit-list)
       * [Simple edit lists](#simple-edit-lists)
    * [Top level boxes](#top-level-boxes)
-         * [ftyp](#ftyp)
-         * [moov](#moov)
-         * [moof](#moof)
-         * [mdat](#mdat)
-         * [free](#free)
+      * [ftyp](#ftyp)
+      * [moov](#moov)
+      * [moof](#moof)
+      * [mdat](#mdat)
+      * [free](#free)
    * [Non fragmented vs fragmented vs segmented MP4](#non-fragmented-vs-fragmented-vs-segmented-mp4)
    * [Frame index in non-fragmented MP4](#frame-index-in-non-fragmented-mp4)
    * [Fragmented MP4](#fragmented-mp4)
@@ -219,7 +220,7 @@ By far, the most common use of an edit list is offsetting a track by a small amo
 
 # Top level boxes
 
-### ftyp
+## ftyp
 
 `ftyp` (File Type Box) serves as a file type declaration. Its mere presence indicates this is a ISO BMFF or QuickTime file. Its first specific field, `major_brand` is a 4 byte string that defines the specific container format, for instance:
 
@@ -243,21 +244,21 @@ MP4 files, unlike QuickTime, 3GPP and 3GPP2 files, are identified most often by 
 * `mp41`: MP4 version 1 defined in ISO/IEC 14496-1:2001, rare.
 * `mp42`: MP4 version 2, much more common.
 
-### moov
+## moov
 
 `moov` (Movie Box) is a container box. Its children all the metadata of a movie, e.g. how many tracks it has, where the frames are stored... Generally a player needs to read this box in its entirety before it can play anything.
 
-### moof
+## moof
 
 `moof` (Movie Fragment Box) denotes the start of an MP4 fragment and serves as a container of all the metadata of the fragment. Fragments are an optional feature of MP4, explained later.
 
-### mdat
+## mdat
 
 `mdat` (Media Data Box) is an opaque box where video and/or audio can be stored. It has no fields nor child boxes. It's never read by the demuxer directly. Instead, meta data boxes specify file offsets that must point somewhere inside boxes of this type.
 
 Not all the contents of `mdat` boxes need to be used. Post-processing applications can read the offsets and sizes specified in the metadata to reorganize `mdat` contents in optimized ways (e.g. no wasted space, reorder frames, etc.)
 
-### free
+## free
 
 `free` or `skip` (Free Space Box) is very similar to `mdat`, but its contents must not be used anywhere in the file. Post-processing applications can delete all `free` boxes without affecting the presentation, as long as they take care to update the offsets in the meta data.
 
