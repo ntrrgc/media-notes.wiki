@@ -531,7 +531,7 @@ MSE also adds more restrictions to segments/fragments that ISO BMFF in other reg
 
 * Every fragment must start with a sync frame (i.e. fragments used with MSE must not have any dependencies on each other).
 * Every fragment must include a `tfdt` box.
-* Every fragment must use movie-fragment relative addressing, as explained in [#the-tfhd-box](The thfd box).
+* Every fragment must use movie-fragment relative addressing, as explained in [The tfhd box](#the-tfhd-box).
 
 ## Reified segments, subsegments and segment trees
 
