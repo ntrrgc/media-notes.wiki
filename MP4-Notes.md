@@ -21,8 +21,8 @@ Table of Contents
       * [Frame indices in fragmented MP4](#frame-indices-in-fragmented-mp4)
          * [The tfhd box](#the-tfhd-box)
          * [The trun boxes](#the-trun-boxes)
-         * [Seeking in fragmented MP4 files](#seeking-in-fragmented-mp4-files)
-         * [Beginning time of fragments](#beginning-time-of-fragments)
+       * [Seeking in fragmented MP4 files](#seeking-in-fragmented-mp4-files)
+       * [Beginning time of fragments](#beginning-time-of-fragments)
    * [Segments](#segments)
       * [Segments in MSE](#segments-in-mse)
       * [Reified segments, subsegments and segment trees](#reified-segments-subsegments-and-segment-trees)
@@ -460,7 +460,7 @@ Also, defaults can be set for all the table columns so that fewer columns have t
 
 There is also an optional `first_sample_flags` field that allows to override the *Sample flags* default only for the first frame, as it's often the case that a run consists of a sync frame followed by many non-sync frames, with all the other flags cleared.
 
-### Seeking in fragmented MP4 files
+## Seeking in fragmented MP4 files
 
 Seeking in files with lots of fragments is problematic, as normally you would need to scan the entire file in order to read each of the frame indices in the `moof` boxes until that point. To make seeking in long fragmented movies faster, the optional `mfra` box (Movie Fragment Random Access Box) was introduced.
 
@@ -482,7 +482,7 @@ There is a `tfra` box for each track containing the explained index. The `mfro` 
 
 Note: Being pedantic, this method is not completely bullet-proof. Technically, another box (e.g. a `mdat` or `free` box) could have at the end of its contained data something that could be parsed like an `mfra` box that also contained something that could be parsed as an `mfro` box, yet not technically be an actual box if the file was completely parsed from start to finish. This could be reproduced by changing the size field of the last `mdat` box to reach the end of the file.
 
-### Beginning time of fragments
+## Beginning time of fragments
 
 Fragments as explained until now don't specify its starting decoding time. There are actually three ways to know the starting time of a fragment:
 
