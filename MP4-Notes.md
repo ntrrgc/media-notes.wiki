@@ -227,18 +227,20 @@ An edit list defines a table with the following fields:
 
 * **Movie edit start time** (implicit, initially zero).
 * **Movie edit duration** (`segment_duration`), in movie time units. The value 0 is special: it is interpreted as "until the end of the track, fragments included".
-* **Track start time** (`media_time`), in track time units. The value -1 is special, means "don't play this track for the duration of the edit" (*empty edit*).
-* **Track play rate** (`media_rate`): only 1.0 and 0.0 are supported by the spec.
+* **Track start time** (`media_time`), in track time units. The value -1 is special, means "don't play this track for the duration of the edit" (this is referred to as an *empty edit*).
+* **Track play rate** (`media_rate`): only 1.0 (normal track play rate) and 0.0 (still image) are supported by the ISO BMFF spec. QuickTime allows to use a 32-bit fixed point number specifying any playback rate.
 
 Movie start time is implicit: it corresponds to the sum of the previous edit durations, initially zero.
 
-Each entry of the edit list (or edit) defines a portion of the movie that is fill with a portion of the track. Both portions have the same duration but may start on different times, e.g. a track may start playing from the beginning when we're at second 5 of the overall movie, or vice versa.
+Each entry of the edit list (or edit) defines a portion of the movie that is filled with a portion of the track. Both portions have the same duration but may start on different times, e.g. a track may start playing from the beginning when we're at second 5 of the overall movie, or vice versa.
 
-`media_rate` would allow to insert still images instead of moving video, but this is very poorly supported (only QuickTime Player supports this).
+`media_rate` would allow to insert still images instead of moving video, but this is very poorly supported (only QuickTime Player supports this). In QuickTime Format (.mov), fractional values are supposed to be interpreted as playing the track media faster or slower. Note that this only affects the track timeline, not the movie timeline. So for instance, an edit at the start of the movie with a `segment_duration=5s` and `media_rate=2.0` would play 10 seconds worth of the contained video track during the first 5 seconds of the movie. At the end of the edit the user would see the movie position in their player UI is at 5 seconds.
+
+Different edits may have different `media_rate`, but the movie timeline should advance always at the same speed.
 
 Note that not all portions of the movie need to have a portion of the track. It's possible to specify a range of time of the movie where the track would not be played (*empty edit*). Since ISO BMFF supports layers, another tracks could still be played during that time, although player support for that is quite unlikely.
 
-The behavior when a player finds a region of the movie that is not covered by any track is not standarized by the spec and varies widely among players: some skip it, some wait (either with still image or blank), some vary depending on whether the gap is at the end of the movie or between edits.
+The behavior when a player finds a region of the movie that is not covered by any track is not standardized by the spec and varies widely among players: some skip it, some wait (either with still image or blank), some vary depending on whether the gap is at the end of the movie or between edits.
 
 The following is [an example](https://gist.github.com/ntrrgc/9a2c7742bf9d917b540cc8899682e923) of an edit list including a bit of everything:
 
@@ -257,11 +259,11 @@ def gen_desired_edits(track_timescale):
         # The following 90 seconds of the movie consist of the track media from
         # [40, 40+90) s.
         Edit(90 * movie_timescale, 40 * track_timescale, 1),
-        # The following 20 seconds, there is nothing.
+        # The following 20 seconds in the movie, there is nothing.
         Edit(20 * movie_timescale, -1, 1),
         # Then, 10 seconds of video from the beginning of the track
         Edit(10 * movie_timescale, 0 * track_timescale, 1),
-        # Then, 5 seconds of still image from the first second of the track
+        # Then, 5 seconds of still image from the second 1 of the track
         Edit(5 * movie_timescale, 1 * track_timescale, 0),
     ]
 ```
@@ -274,6 +276,111 @@ Edit lists are very powerful, but its support among players is very patchy and t
 
 By far, the most common use case of an edit list is offsetting a track by a small amount of time. The ISO BMFF spec recommends such an edit list to be used when compositions offsets are used and the first frame has CT > 0, so that there is actually a frame on PT = 0.
 
+This case happens whenever a movie has a B-frame, because composition offsets in MP4 are always positive. Let's take this simple example with a single 3-frame GOP with IBP layout (the simplest GOP layout with all the types of video frames):
+
+```
+                     ·---·   ·---·   ·---·
+Presentation order:  | A |-->| B |<--| C |
+                     ·---·   ·---·   ·---·
+```
+
+In order for decoding to success, all dependencies must come before they dependents, so this would be the decode order.
+
+```
+                     ·---·   ·---·   ·---·
+Decode order:        | A |   | C |   | B |
+                     ·---·   ·---·   ·---·
+```
+
+Let's also set the DTS for the frames in the video track. ISO BMFF requires that DTS starts at zero. This is due to the fact that DTS are implicitly coded by accumulating the durations of the previous frames. Let's assume this track has 3 frames per second and a track timescale of 300 (300 units is a second).
+
+```
+                     ·---·   ·---·   ·---·
+Decode order:        | A |   | C |   | B |
+                     ·---·   ·---·   ·---·
+Duration:             100     100     100
+Track DTS:              0     100     200
+```
+
+Next to track PTS (or CTS, in the parlance of ISO BMFF spec). We need to satisfy the rule that DTS <= PTS. In other words, we can't show a frame before it has been decoded. This is the best we can get:
+
+```
+                     ·---·   ·---·   ·---·
+Decode order:        | A |   | C |   | B |
+                     ·---·   ·---·   ·---·
+Duration:             100     100     100
+Track DTS:              0     100     200
+Track PTS (AKA CTS)   100     300     200
+```
+
+Note that the PTS of the first frame is not zero as expected, but 10 (a third of second). Unfortunately, we can't make it any smaller, otherwise B would have DTS > PTS, which is invalid.
+
+<small>ISO BMFF 2015 introduces an exception: non-displaying frames (frames that are supposed to be decoded but not shown) are now supported. In these frames, PTS must be a negative number (so that they are never played) and in consequence, DTS > PTS for these frames.</small>
+
+That is bad, we want our movie to start at zero seconds, not 0.333 seconds.
+
+The problem would be solved very easily if ISO BMFF allowed us to set the Track DTS of the first frame to a negative amount (in this case -10 units), but the format does not allow that. The solution that ISO BMFF gives us for this is edit lists. Definitely an over-engineered solution for such a simple problem, but it is all there is.
+
+By using an edit list, track DTS and track PTS remain the same, but we can construct a movie that only plays the part of the track that actually has content, skipping the empty third of a second at the start of the track.
+
+This is how we do it. In this example we use a movie timescale of 30 (30 units per second), set in `mvhd`. We can use whatever timescale for the movie we want, as long as we can express the exact amount we want to offset with it (a third of a second in this case). The edit list will have a single edit.
+
+```
+Movie timescale: 30
+Track timescale: 300
+
+Edit list:
+Edit(duration=30 [1s], media_time=100 [0.333s], media_rate=1.0)
+```
+
+Since there are no frames with a track PTS < 0.333s, we are not discarding any frames from the beginning of the track. Since the duration of the edit reaches the end of the track, we are not discarding any frames from the end of the track either. But thanks to the edit, now the first frame, which has track PTS=0.333 will be displayed at movie PTS=0, fixing the problem.
+
+```
+                     ·---·   ·---·   ·---·
+Decode order:        | A |   | C |   | B |
+                     ·---·   ·---·   ·---·
+Duration:             100     100     100
+Track DTS:              0     100     200
+Track PTS (AKA CTS)   100     300     200
+Movie DTS:           -100       0     100
+Movie PTS:              0     200     100
+```
+
+## GStreamer specific notes: signed timestamps
+
+GStreamer wraps frames in a class named GstBuffer, which has PTS, DTS and duration fields. These GstBuffer flow in a pipeline serialized with a variety of events.
+
+One important kind of event is `GST_EVENT_SEGMENT`. It defines a GstSegment, a structure defining timing metadata for the GstBuffer's coming later through the stream.
+
+GstSegment main purpose is time synchronization: Calculations are performed with a GstBuffer and its associated GstSegment in order to figure out the *running time* PTS of the frame. That is, when the frame should be displayed since the playback started. For instance, a frame may have PTS=30s, but if at the beginning of the playback we made a seek to 25s, the frame should be played in 5 seconds, not 30. The complete [running time formula](https://gstreamer.freedesktop.org/documentation/design/synchronisation.html) is explained in the GStreamer design documents.
+
+So far so good.
+
+Much like ISO BMFF track structures, GStreamer made PTS and DTS fields unsigned in GstBuffer. After reading the previous section it can be argued that this was a mistake, but not an easy one to fix without a major ABI break so, also much like ISO BMFF, GStreamer came up with an over-engineered, poorly understood solution to be able to have negative timestamps somehow: stream time.
+
+In this design, GstBuffer.pts and GstBuffer.dts (referred as *buffer time*) are supposed to be meaningless by themselves. Instead, calculations are performed using the associated GstSegment to figure out the *stream time* PTS or DTS. The `GstSegment.time` field determines what stream time it is for the *buffer time* specified in `GstSegment.start`. [The full stream time formula](https://gstreamer.freedesktop.org/documentation/design/synchronisation.html#stream-time) is like this:
+
+```
+stream time <timestamp> = (B.<timestamp> - S.start) * abs(S.applied_rate) + S.time
+
+<timestamp> can be either PTS or DTS. B is GstBuffer. S is GstSegment.
+```
+
+Even though all the fields in the formula are unsigned, the result can become negative thanks to the subtraction. Let's take for example the first frame from the section above. We could get valid stream time like this -- though it's not the only way:
+
+```
+S = {start: 0.333s, applied_rate: 1.0, time: 0s}
+B = {pts: 0.333s, dts: 0s}
+
+stream time PTS = (0.333s - 0.333s) * 1.0 + 0s = 0s
+stream time DTS = (0s - 0.333s) * 1.0 + 0s = -0.333s
+```
+
+GStreamer provides a function to perform this calculation: [gst\_segment\_position\_from\_running\_time\_full()](https://gstreamer.freedesktop.org/data/doc/gstreamer/head/gstreamer/html/GstSegment.html#gst-segment-position-from-running-time-full) Beware that you need to check the return value to know the sign of the computed stream time.
+
+Unfortunately, this design is -- maybe unsurprisingly -- rarely understood by many users, especially since the difference between stream time and buffer time in most cases is small, so not performing this calculation is a common cause of bugs.
+
+In this design, applications should not directly use buffer time.
 
 # Non fragmented vs fragmented vs segmented MP4
 
@@ -287,7 +394,19 @@ Concerning ISO BMFF (or MP4) files in general, not only the subset of those file
 
  c) Fragmented and segmented files. The idea here is that ordered sets of fragments, named "segments" **can** be extracted from the original file. The word *can* makes it a bit more confusing, as segments can be stored in separate `.m4s` files or all in the same `.mp4` file.
   
-The distintiction between the last two becomes much more subtle when you consider that every fragmented movie can be understood also as a segmented movie; it becomes a matter of whether we consider the segments or not. More on that in the [#segments](Segments) section.
+The distinction between the last two becomes much more subtle when you consider that every fragmented movie can be understood also as a segmented movie; it becomes a matter of whether we consider the segments or not. More on that in the [#segments](Segments) section.
+
+## GStreamer specific notes: Edit lists in qtdemux
+
+Edit lists require signed timestamps (see [Simple edit lists](#simple-edit-lists) for a common example), so qtdemux needs a way to express them. As it was explained in the last section, this has to be achived with GstSegment in some way or another.
+
+One approach qtdemux could have used is to emit a single GstSegment with an arbitrary start, e.g. 100 hours, mapped to zero in stream time. This way negative timestamps would be represented in buffer time as a number less than 100 hours and calculating stream time would yield a negative number. This approach would be relatively simple and could work in theory -- it's what some elements like x264enc who need negative timestamps do, but given that stream time is such an obscure feature for so many users and qtdemux buffers reach all the pipeline downstream, implementing it that way would be a breaking change in practice, even if in theory, it shouldn't because none should take decisions based upon buffer time.
+
+Instead, the approach implemented in qtdemux is as follows:
+
+* Buffer time maps directly to track time. Track DTS is unsigned in ISO BMFF. Track PTS is only negative for non-displaying frames.
+* A GstSegment is emitted per edit.
+* Stream time determines the movie timeline.
 
 # Frame index in non-fragmented MP4
 
