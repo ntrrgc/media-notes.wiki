@@ -366,7 +366,7 @@ stream time <timestamp> = (B.<timestamp> - S.start) * abs(S.applied_rate) + S.ti
 <timestamp> can be either PTS or DTS. B is GstBuffer. S is GstSegment.
 ```
 
-Even though all the fields in the formula are unsigned, the result can become negative thanks to the subtraction. Let's take for example the first frame from the section above. We could get valid stream time like this -- though it's not the only way:
+Even though all the fields in the formula are unsigned, the result can become negative thanks to the subtraction. Let's take for example the first frame from the section above. We could get valid stream time like this — though it's not the only way:
 
 ```
 S = {start: 0.333s, applied_rate: 1.0, time: 0s}
@@ -378,7 +378,7 @@ stream time DTS = (0s - 0.333s) * 1.0 + 0s = -0.333s
 
 GStreamer provides a function to perform this calculation: [gst\_segment\_position\_from\_running\_time\_full()](https://gstreamer.freedesktop.org/data/doc/gstreamer/head/gstreamer/html/GstSegment.html#gst-segment-position-from-running-time-full) Beware that you need to check the return value to know the sign of the computed stream time.
 
-Unfortunately, this design is -- maybe unsurprisingly -- rarely understood by many users, especially since the difference between stream time and buffer time in most cases is small, so not performing this calculation is a common cause of bugs.
+Unfortunately, this design is — maybe unsurprisingly — rarely understood by many users, especially since the difference between stream time and buffer time in most cases is small, so not performing this calculation is a common cause of bugs.
 
 In this design, applications should not directly use buffer time.
 
@@ -388,7 +388,7 @@ Note the timestamps that appear in gst-launch when using `silent=false` are buff
 
 Edit lists require signed timestamps (see [Simple edit lists](#simple-edit-lists) for a common example), so qtdemux needs a way to express them. As it was explained in the last section, this has to be achived with GstSegment in some way or another.
 
-One approach qtdemux could have used is to emit a single GstSegment with an arbitrary start, e.g. 100 hours, mapped to zero in stream time. This way negative timestamps would be represented in buffer time as a number less than 100 hours and calculating stream time would yield a negative number. This approach would be relatively simple and could work in theory -- it's what some elements like x264enc who need negative timestamps do, but given that stream time is such an obscure feature for so many users and qtdemux buffers reach all the pipeline downstream, implementing it that way would be a breaking change in practice, even if in theory, it shouldn't because none should take decisions based upon buffer time.
+One approach qtdemux could have used is to emit a single GstSegment with an arbitrary start, e.g. 100 hours, mapped to zero in stream time. This way negative timestamps would be represented in buffer time as a number less than 100 hours and calculating stream time would yield a negative number. This approach would be relatively simple and could work in theory — it's what some elements like x264enc who need negative timestamps do, but given that stream time is such an obscure feature for so many users and qtdemux buffers reach all the pipeline downstream, implementing it that way would be a breaking change in practice, even if in theory, it shouldn't because none should take decisions based upon buffer time.
 
 Instead, the approach implemented in qtdemux is as follows:
 
