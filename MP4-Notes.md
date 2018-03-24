@@ -382,6 +382,8 @@ Unfortunately, this design is -- maybe unsurprisingly -- rarely understood by ma
 
 In this design, applications should not directly use buffer time.
 
+Note the timestamps that appear in gst-launch when using `silent=false` are buffer time, not stream time. You need to perform the calculation yourself in order to get stream time.
+
 ## GStreamer specific notes: Edit lists in qtdemux
 
 Edit lists require signed timestamps (see [Simple edit lists](#simple-edit-lists) for a common example), so qtdemux needs a way to express them. As it was explained in the last section, this has to be achived with GstSegment in some way or another.
