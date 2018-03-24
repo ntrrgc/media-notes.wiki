@@ -382,6 +382,18 @@ Unfortunately, this design is -- maybe unsurprisingly -- rarely understood by ma
 
 In this design, applications should not directly use buffer time.
 
+## GStreamer specific notes: Edit lists in qtdemux
+
+Edit lists require signed timestamps (see [Simple edit lists](#simple-edit-lists) for a common example), so qtdemux needs a way to express them. As it was explained in the last section, this has to be achived with GstSegment in some way or another.
+
+One approach qtdemux could have used is to emit a single GstSegment with an arbitrary start, e.g. 100 hours, mapped to zero in stream time. This way negative timestamps would be represented in buffer time as a number less than 100 hours and calculating stream time would yield a negative number. This approach would be relatively simple and could work in theory -- it's what some elements like x264enc who need negative timestamps do, but given that stream time is such an obscure feature for so many users and qtdemux buffers reach all the pipeline downstream, implementing it that way would be a breaking change in practice, even if in theory, it shouldn't because none should take decisions based upon buffer time.
+
+Instead, the approach implemented in qtdemux is as follows:
+
+* Buffer time maps directly to track time. Track DTS is unsigned in ISO BMFF. Track PTS is only negative for non-displaying frames.
+* A GstSegment is emitted per edit.
+* Stream time determines the movie timeline.
+
 # Non fragmented vs fragmented vs segmented MP4
 
 Fragments and segments are not the same thing, but ISO BMFF Bytestream for MSE requires them to have a 1:1 mapping. This actually makes some sense, as it makes streaming easier.
@@ -395,18 +407,6 @@ Concerning ISO BMFF (or MP4) files in general, not only the subset of those file
  c) Fragmented and segmented files. The idea here is that ordered sets of fragments, named "segments" **can** be extracted from the original file. The word *can* makes it a bit more confusing, as segments can be stored in separate `.m4s` files or all in the same `.mp4` file.
   
 The distinction between the last two becomes much more subtle when you consider that every fragmented movie can be understood also as a segmented movie; it becomes a matter of whether we consider the segments or not. More on that in the [#segments](Segments) section.
-
-## GStreamer specific notes: Edit lists in qtdemux
-
-Edit lists require signed timestamps (see [Simple edit lists](#simple-edit-lists) for a common example), so qtdemux needs a way to express them. As it was explained in the last section, this has to be achived with GstSegment in some way or another.
-
-One approach qtdemux could have used is to emit a single GstSegment with an arbitrary start, e.g. 100 hours, mapped to zero in stream time. This way negative timestamps would be represented in buffer time as a number less than 100 hours and calculating stream time would yield a negative number. This approach would be relatively simple and could work in theory -- it's what some elements like x264enc who need negative timestamps do, but given that stream time is such an obscure feature for so many users and qtdemux buffers reach all the pipeline downstream, implementing it that way would be a breaking change in practice, even if in theory, it shouldn't because none should take decisions based upon buffer time.
-
-Instead, the approach implemented in qtdemux is as follows:
-
-* Buffer time maps directly to track time. Track DTS is unsigned in ISO BMFF. Track PTS is only negative for non-displaying frames.
-* A GstSegment is emitted per edit.
-* Stream time determines the movie timeline.
 
 # Frame index in non-fragmented MP4
 
