@@ -542,7 +542,7 @@ For each track being extended by the fragment there is a `traf` box (Track Fragm
 
 * **The complicated way:** In abscence of both the `base_data_offset` field and the `default-base-is-moof` flag, addressing is different for each track:
 
-  The first\* track uses the `moov` box as the base address, just as in the point above. The second and subsequent tracks in the fragment use the end defined by the preceding track.
+  The first\* track uses the `moof` box as the base address, just as in the point above. The second and subsequent tracks in the fragment use the end defined by the preceding track.
 
   This way fragments can also be moved easily without invalidating their offsets, but this addressing is unfortunately a bit ambiguous and does not work intuitively with interleaving of video and audio frames, given the definition above.
 
